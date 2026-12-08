@@ -1,18 +1,32 @@
-"""Launch signed Mainnet preflight or the protected owner from a private local credential source."""
+"""Link a local Mainnet credential or launch signed preflight and the protected owner."""
 
 import argparse
 import json
+import os
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from quant_execution.bybit_preflight import BybitRestEndpoint, ProfileBinding
+
 from .bybit_mainnet_bootstrap import _OperatorArguments, add_mainnet_binding_arguments, add_mainnet_owner_arguments
+from .bybit_owner_handoff import receive_bybit_owner_grant
 from .bybit_private_frame import (
     exec_with_private_frames,
     parse_profile_credential,
     read_private_file,
 )
-from .credential_encryption import open_document
-from .credential_files import read_document
+from .credential_encryption import open_document, seal_document
+from .credential_files import publish_document, read_document, record_lock
+
+
+def _mainnet_frame(profile_ref: str, api_key: object, api_secret: object) -> bytes:
+    frame = json.dumps(
+        {"environment": "mainnet", "profile_ref": profile_ref, "api_key": api_key, "api_secret": api_secret},
+        separators=(",", ":"),
+    ).encode()
+    parse_profile_credential(frame, profile_ref, environment="mainnet")
+    return frame
 
 
 def _credential_frame(args: argparse.Namespace) -> bytes:
@@ -24,17 +38,45 @@ def _credential_frame(args: argparse.Namespace) -> bytes:
         raise ValueError("Mainnet credential source required")
     if "sub_member_id" in source and str(source["sub_member_id"]) != args.expected_uid:
         raise ValueError("credential source does not match the bound subaccount")
-    frame = json.dumps(
-        {
-            "environment": "mainnet",
-            "profile_ref": args.profile_ref,
-            "api_key": source.get("apiKey"),
-            "api_secret": source.get("apiSecret"),
-        },
-        separators=(",", ":"),
-    ).encode()
-    parse_profile_credential(frame, args.profile_ref, environment="mainnet")
-    return frame
+    return _mainnet_frame(args.profile_ref, source.get("apiKey"), source.get("apiSecret"))
+
+
+def _link_dsh(args: argparse.Namespace) -> None:
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise ValueError("An interactive terminal is required")
+    path = args.credentials_file.expanduser()
+    profile = ProfileBinding(
+        args.profile_ref, args.expected_uid, None, "mainnet", "linear", BybitRestEndpoint.MAINNET.value
+    )
+    if os.path.lexists(path):
+        raise FileExistsError
+
+    def persist(api_key: str, api_secret: str) -> None:
+        _mainnet_frame(profile.profile_ref, api_key, api_secret)
+        selection: dict[str, object] = {
+            "env": "live",
+            "sub_member_id": profile.expected_uid,
+            "apiKey": api_key,
+            "apiSecret": api_secret,
+        }
+        with record_lock(path):
+            if os.path.lexists(path):
+                raise FileExistsError
+            protected = seal_document(selection, purpose="bybit-credentials", environment="live", storage_path=path)
+            if (
+                open_document(protected, purpose="bybit-credentials", environment="live", storage_path=path)
+                != selection
+            ):
+                raise ValueError("Credential protection verification failed")
+            publish_document(path, protected)
+
+    receive_bybit_owner_grant(
+        profile.expected_uid,
+        lambda code: print(f"DSH Settings link code: {code}", flush=True),
+        persist,
+        environment="live",
+    )
+    print("Mainnet owner credential record created.")
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -42,14 +84,23 @@ def main(argv: Sequence[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     preflight = commands.add_parser("preflight", help="verify signed account evidence", allow_abbrev=False)
     start = commands.add_parser("start", help="launch the protected native owner", allow_abbrev=False)
+    link = commands.add_parser(
+        "link-dsh", help="link an already connected local DSH Mainnet account", allow_abbrev=False
+    )
+    link.add_argument("--expected-uid", required=True, help="independently verified Bybit AI subaccount UID")
+    link.add_argument("--profile-ref", required=True)
+    for command in (preflight, start, link):
+        command.add_argument("--credentials-file", type=Path, required=True, help="owner-only live credential source")
     for command in (preflight, start):
         add_mainnet_binding_arguments(command)
-        command.add_argument("--credentials-file", type=Path, required=True, help="owner-only live credential source")
     add_mainnet_owner_arguments(start)
     start.add_argument("--control-policy-file", type=Path, help="owner-only operator policy")
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "link-dsh":
+            _link_dsh(args)
+            return
         frame = _credential_frame(args)
         frames = [("--credentials-fd", frame)]
         module = "quant_engine.bybit_mainnet_bootstrap"
@@ -66,7 +117,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         ]
         arguments.extend(f"--symbol={symbol}" for symbol in args.symbol)
         exec_with_private_frames(module, arguments, frames)
-    except (OSError, TypeError, ValueError, RecursionError):
+    except (OSError, TypeError, ValueError, RecursionError, KeyboardInterrupt):
         parser.exit(2, "Mainnet launcher rejected the local credential source or launch arguments.\n")
 
 

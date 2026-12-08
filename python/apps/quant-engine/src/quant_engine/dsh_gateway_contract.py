@@ -40,7 +40,15 @@ class DshConnectCancel(_Contract):
     attempt: _Attempt
 
 
-class DshConnectAction(RootModel[DshConnectBegin | DshConnectSelect | DshConnectCancel]):
+class DshConnectSubmitToken(_Contract):
+    action: Literal["submit_token"]
+    attempt: _Attempt
+    token: Annotated[
+        str, Field(min_length=1, max_length=4096, pattern=r"^[!-~]+$", json_schema_extra={"writeOnly": True})
+    ]
+
+
+class DshConnectAction(RootModel[DshConnectBegin | DshConnectSelect | DshConnectCancel | DshConnectSubmitToken]):
     pass
 
 
@@ -51,7 +59,7 @@ class DshOAuthState(_Contract):
 
 class DshOAuthBrowser(_Contract):
     attempt: _Attempt
-    stage: Literal["open_browser"]
+    stage: Literal["open_browser", "enter_token"]
     url: Annotated[str, Field(max_length=2048, pattern=r"^https://(testnet|www)\.bybit\.com/oauth\?")]
 
 

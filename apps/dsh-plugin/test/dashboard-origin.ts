@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { dashboardOriginAllowed } from '../src/lib/dashboard-origin.ts'
+import { dashboardOriginAllowed, localDashboardOriginAllowed } from '../src/lib/dashboard-origin.ts'
 
 const target = new URL('http://dsh.internal/api/bybit-quant/oauth/actions')
 
@@ -18,4 +18,15 @@ assert.equal(
 assert.equal(allowed({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example', host: 'dsh.internal' }), false)
 assert.equal(allowed({ 'sec-fetch-site': 'cross-site', host: 'dsh.internal' }), false)
 assert.equal(allowed({ origin: 'http://127.0.0.1:50473', host: 'evil.example' }), false)
+assert.equal(localDashboardOriginAllowed(new Request(target), target), false)
+for (const origin of ['http://127.0.0.1:50473', 'http://[::1]:50473', 'https://dsh.internal']) {
+  assert.equal(
+    localDashboardOriginAllowed(new Request(target, { headers: { origin, host: 'dsh.internal' } }), target),
+    true,
+  )
+}
+const remote = new URL('https://trusted.example/api/bybit-quant/oauth/actions')
+const request = new Request(remote, { headers: { origin: remote.origin, host: remote.host } })
+assert.equal(dashboardOriginAllowed(request, remote), true)
+assert.equal(localDashboardOriginAllowed(request, remote), false)
 console.log('ok dashboard origin bridge fence')

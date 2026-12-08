@@ -4,10 +4,15 @@
 | --- | --- |
 | Feature | `DSH_AUTONOMOUS_MAINNET_AGENT` |
 | Objective | Run reviewed strategies unattended within a bounded Mainnet grant. Verify signed reads and protection before the user submits the first real order locally. |
-| Status | Bundle 1.8.2 is running in the desktop Profile. Local workspace and isolated native process checks passed. Current signed preflight requires a replacement OAuth signing credential. The first real order remains for local user acceptance. |
-| Last session | 2026-12-08 |
-| Source | `codex/bybit-ai-quant-sdd`, Bundle 1.8.2, engine 0.5.2, quant-data 0.2.2 and Alembic `0035_mainnet_proposal_timing`. [Draft PR #1](https://github.com/XueHua-s/dsh_bybit_plugin/pull/1) |
-| Records | [Define](../features/DEFINE_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [Design](../features/DESIGN_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [Build](../reports/BUILD_REPORT_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [OAuth](../reports/BUILD_REPORT_DSH_OAUTH_BRIDGE_2026-12-05.md) |
+| Status | Bundle 1.8.3 and engine 0.5.3 passed the isolated OAuth and owner checks. Current signed preflight requires a replacement OAuth signing credential. The first real order remains for local user acceptance. |
+| Last session | 2026-12-09 |
+| Source | `codex/bybit-ai-quant-sdd`, Bundle 1.8.3, engine 0.5.3, quant-data 0.2.2 and Alembic `0035_mainnet_proposal_timing`. [Draft PR #1](https://github.com/XueHua-s/dsh_bybit_plugin/pull/1) |
+| Records | [Define](../features/DEFINE_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [Design](../features/DESIGN_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [Build](../reports/BUILD_REPORT_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [OAuth](../reports/BUILD_REPORT_DSH_BYBIT_AUTHORIZATION.md) |
+
+## Mainnet OAuth handoff on 2026-12-09
+
+- Local DSH Settings can accept a short-lived Bybit access token when the browser does not return to the PKCE callback. The operator selects the already verified UID. The separate Mainnet launcher accepts a one-use link in Settings and writes a new encrypted local credential source for GET-only preflight. Workspace, DSH Plugin Manager lifecycle and cross-language checks passed. [OAuth verification](../reports/BUILD_REPORT_DSH_BYBIT_AUTHORIZATION.md#2026-12-09-本机-oauth-与主网交接)
+- Public Bybit APIs reported BTCUSDT as trading and requiring at least 0.001 BTC. At the observed quote this was 47.53420 USDT before fees under the owner's 1× margin calculation. The protected ledger passed integrity at Alembic revision 0035 with no command or proposal rows.
 
 ## Release and verification on 2026-12-08
 
@@ -45,8 +50,8 @@
 
 ## Acceptance remaining
 
-1. Retrieve a replacement V5 signing credential through the existing AI subaccount's OAuth connection. Keep `aiBackgroundLoopEnabled: false` and complete the signed GET-only preflight and protected owner startup with engine 0.5.2 and Alembic 0035. [OAuth recovery and preflight](../../docs/runbooks/mainnet-reconciliation-owner.md#resume-oauth-after-a-signing-credential-is-disclosed)
-2. Verify that the reviewed symbol's minimum executable order fits the signed available margin and policy limits before activation. At the 2026-12-08 public quote, the minimum BTCUSDT quantity was worth 47.405 USDT before the fee buffer under the owner's 1× margin calculation. The user operates the local order flow once the bounds are satisfied, matches its stable request ID to venue acceptance and fill, approves the reduce-only exit, then restarts the owner and verifies receipt and signed-book recovery.
+1. Retrieve a replacement V5 signing credential through the existing AI subaccount's OAuth connection. Use local DSH Settings and `pnpm mainnet:owner link-dsh` to provision the native owner. Keep `aiBackgroundLoopEnabled: false` during signed GET-only preflight and protected startup. [OAuth recovery and preflight](../../docs/runbooks/mainnet-reconciliation-owner.md#resume-oauth-after-a-signing-credential-is-disclosed)
+2. Verify that the reviewed symbol's minimum executable order fits the signed available margin and policy limits before activation. The local operator matches the first order's stable request ID to venue acceptance and fill, approves the reduce-only exit, then restarts the owner and verifies receipt and signed-book recovery.
 3. The existing draft PR tracks source and the verified candidate download. Blocking CI and the artifact job passed. [Draft PR](https://github.com/XueHua-s/dsh_bybit_plugin/pull/1)
 
 ## Operational details

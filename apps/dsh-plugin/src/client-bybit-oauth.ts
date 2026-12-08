@@ -16,6 +16,7 @@ import type {
 type Environment = 'testnet' | 'live'
 type OAuthRuntime = Pick<typeof React, 'createElement' | 'useEffect' | 'useState'>
 const attemptUnavailable = new Error('bybit_oauth_attempt_unavailable')
+const TOKEN_INPUT_ID = 'bq-bybit-access-token'
 
 async function oauthRequest<T>(query: string, signal?: AbortSignal, action?: BybitAuthorizationAction): Promise<T> {
   const timeout = AbortSignal.timeout(6_000)
@@ -158,7 +159,7 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
     }
     async function linkOwner(event: React.FormEvent<HTMLFormElement>) {
       event.preventDefault()
-      if (busy || running || env !== 'testnet') return
+      if (busy || running) return
       const form = event.currentTarget
       const value = new FormData(form).get('link-code')
       form.reset()
@@ -179,7 +180,8 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
       }
     }
 
-    const href = attempt?.stage === 'open_browser' ? authorizationLink(attempt.url, env) : null
+    const href =
+      attempt?.stage === 'open_browser' || attempt?.stage === 'enter_token' ? authorizationLink(attempt.url, env) : null
     return h(
       'div',
       { className: 'bq-account-table' },
@@ -202,6 +204,43 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
             { className: 'bq-button', href, target: '_blank', rel: 'noopener noreferrer' },
             t('settingsOAuthOpen'),
           ),
+      attempt?.stage === 'enter_token' && href !== null
+        ? h(
+            'form',
+            {
+              method: 'post',
+              onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
+                event.preventDefault()
+                if (busy) return
+                const form = event.currentTarget
+                const input = form.elements.namedItem(TOKEN_INPUT_ID)
+                const value = input && 'value' in input && typeof input.value === 'string' ? input.value.trim() : ''
+                form.reset()
+                if (value.length === 0) {
+                  setFailed(true)
+                  return
+                }
+                void send({ action: 'submit_token', attempt: attempt.attempt, token: value })
+              },
+            },
+            h(
+              'label',
+              null,
+              t('settingsOAuthToken'),
+              h('input', {
+                id: TOKEN_INPUT_ID,
+                type: 'password',
+                autoComplete: 'off',
+                autoCapitalize: 'none',
+                spellCheck: false,
+                maxLength: 4096,
+                required: true,
+                disabled: busy,
+              }),
+            ),
+            h('button', { className: 'bq-button', type: 'submit', disabled: busy }, t('settingsOAuthTokenSubmit')),
+          )
+        : null,
       attempt?.stage === 'select_account'
         ? h(
             'div',
@@ -241,16 +280,16 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
           : stage === 'waiting' || stage === 'authorizing' || stage === 'cancelling'
             ? h('p', { role: 'status' }, t('settingsOAuthWorking'))
             : null,
-      env === 'testnet' && connected && accountId !== null && !running
+      connected && accountId !== null && !running
         ? h(
             'details',
             { className: 'bq-account-table' },
-            h('summary', null, t('settingsOAuthLinkOwner')),
+            h('summary', null, t(env === 'live' ? 'settingsOAuthLinkMainnetOwner' : 'settingsOAuthLinkOwner')),
             h('p', null, `${t('settingsOAuthSelectedAccount')} · ${accountId}`),
-            h('p', null, t('settingsOAuthLinkInstructions')),
+            h('p', null, t(env === 'live' ? 'settingsOAuthLinkMainnetInstructions' : 'settingsOAuthLinkInstructions')),
             h(
               'form',
-              { onSubmit: (event: React.FormEvent<HTMLFormElement>) => void linkOwner(event) },
+              { method: 'post', onSubmit: (event: React.FormEvent<HTMLFormElement>) => void linkOwner(event) },
               h(
                 'label',
                 null,
@@ -273,7 +312,13 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
               : h(
                   'p',
                   { role: 'status' },
-                  t(linkResult === 'linked' ? 'settingsOAuthLinked' : 'settingsOAuthLinkFailed'),
+                  t(
+                    linkResult === 'linked'
+                      ? env === 'live'
+                        ? 'settingsOAuthMainnetLinked'
+                        : 'settingsOAuthLinked'
+                      : 'settingsOAuthLinkFailed',
+                  ),
                 ),
           )
         : null,

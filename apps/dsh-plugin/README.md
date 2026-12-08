@@ -1,11 +1,12 @@
 # Bybit Quant for DeepSeek Harness
 
-Bundle 1.8.2 · Python engine 0.5.2
+Bundle 1.8.3 · Python engine 0.5.3
 
 Install this archive from the **Plugins** panel in DeepSeek Harness. Keep
 the archive in a persistent directory because the Profile records its path.
 Open **Bybit → Settings → Connect with Bybit OAuth** and select your
-subaccount. New installations start on Testnet. Mainnet execution requires
+subaccount by UID. If Bybit displays an access token after consent, return to
+the masked field in local DSH Settings. New installations start on Testnet. Mainnet execution requires
 a separate native owner and explicit approval.
 
 The OAuth connection above needs no extra configuration Bundle.
@@ -40,12 +41,11 @@ Internal-paper mode uses its separate synthetic service. Native Testnet strategy
 In Live, the loop uses `mainnetProposalSocket` and an expiring grant for the owner's reviewed
 strategy roster. Each cycle can propose one target. The owner checks signed evidence and limits
 before Nautilus can submit an entry or a capped reduce-only exit. Pair this Bundle with
-engine 0.5.2, quant-data 0.2.2 and Alembic revision `0035_mainnet_proposal_timing` for Mainnet recovery.
+engine 0.5.3, quant-data 0.2.2 and Alembic revision `0035_mainnet_proposal_timing` for Mainnet recovery.
 
-For a Mainnet rollout, use the local terminal OAuth flow to provision the independent owner.
-Authorize in the browser while signed in to the Bybit main account, then select the
-existing AI subaccount by UID.
-OAuth retrieves the selected account's V5 signing pair. The owner checks the signed permission list
+For a Mainnet rollout, authorize from the Bybit main account and select the existing AI subaccount by UID.
+Use **Link the independent Mainnet engine** with the local launcher's one-time code to create an encrypted
+source for preflight. The owner checks the signed permission list
 and refuses extra scopes such as wallet transfers. Keep the scheduler off while verifying
 signed reads and protected startup. [Mainnet OAuth setup](https://github.com/XueHua-s/dsh_bybit_plugin/blob/codex/bybit-ai-quant-sdd/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
 

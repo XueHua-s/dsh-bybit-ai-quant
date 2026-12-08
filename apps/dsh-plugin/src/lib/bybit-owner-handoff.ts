@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { BYBIT_OWNER_LINK_CODE } from '../bybit-oauth-panel-contract.js'
 import { pinPrivateSocket } from './local-capability.js'
-import type { SelectedBybitAccount } from './bybit-oauth-protocol.js'
+import type { OAuthEnvironment, SelectedBybitAccount } from './bybit-oauth-protocol.js'
 
 const HEX = /^[a-f0-9]{64}$/u
 const UID = /^\d{1,24}$/u
@@ -16,8 +16,9 @@ function matches(received: string, expected: string): boolean {
   return HEX.test(received) && timingSafeEqual(Buffer.from(received, 'ascii'), Buffer.from(expected, 'ascii'))
 }
 
-/** Release only the selected Testnet pair, after a one-use receiver proves it holds the operator's code. */
-export async function linkNativeTestnetOwner(
+/** Release the selected pair only after the one-use receiver proves the environment, UID and code. */
+export async function linkNativeBybitOwner(
+  env: OAuthEnvironment,
   code: string,
   account: SelectedBybitAccount,
   parentSignal: AbortSignal,
@@ -30,11 +31,12 @@ export async function linkNativeTestnetOwner(
   const key = Buffer.from(code.slice(separator + 1), 'hex')
   const challenge = randomBytes(32).toString('hex')
   const signal = AbortSignal.any([parentSignal, AbortSignal.timeout(DEADLINE_MS)])
+  const domain = env === 'live' ? 'bybit-quant-mainnet-owner-v1' : 'bybit-quant-owner-v1'
 
   const payload = Buffer.from(
     JSON.stringify({
       version: 1,
-      environment: 'testnet',
+      environment: env,
       uid: account.uid,
       api_key: account.apiKey,
       api_secret: account.apiSecret,
@@ -44,9 +46,7 @@ export async function linkNativeTestnetOwner(
   try {
     // The receiver binds both fresh challenges and the independently expected UID into each proof.
     const proof = (tag: 'receiver' | 'transfer' | 'linked', nonce: string, body?: Buffer) => {
-      const hmac = createHmac('sha256', key).update(
-        `bybit-quant-owner-v1\n${tag}\n${challenge}\n${nonce}\n${account.uid}\n`,
-      )
+      const hmac = createHmac('sha256', key).update(`${domain}\n${tag}\n${challenge}\n${nonce}\n${account.uid}\n`)
       return (body === undefined ? hmac : hmac.update(body)).digest('hex')
     }
     if (payload.length + 65 > PAYLOAD_LIMIT || signal.aborted) throw unavailable()

@@ -2,17 +2,21 @@
 
 import json
 import os
+import pty
 import stat
+import subprocess
+import sys
 from base64 import b64encode
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Never
 
 import pytest
-from quant_engine import bybit_mainnet_launcher, bybit_private_frame
+from quant_engine import bybit_mainnet_bootstrap, bybit_mainnet_launcher, bybit_private_frame
 from quant_engine.credential_encryption import seal_document
 from quant_engine.credential_key_store import KEY_FILE_ENV
-from test_bybit_mainnet_preflight import _KEY, _PROFILE, _SECRET
+from test_bybit_mainnet_preflight import _KEY, _PROFILE, _SECRET, _SECRETS, FixtureTransport
+from test_bybit_operator_launcher import _read_link_code
 
 
 class _ExecIntercepted(Exception):
@@ -146,3 +150,102 @@ def test_mainnet_launcher_refuses_an_oauth_source_for_another_uid(
     monkeypatch.setattr(bybit_private_frame.os, "execve", unexpected_exec)
     with pytest.raises(SystemExit, match="2"):
         bybit_mainnet_launcher.main(["preflight", *_binding(source)])
+
+
+def _link_args(source: Path) -> list[str]:
+    return ["link-dsh", *_binding(source)[:-2]]
+
+
+@pytest.mark.parametrize("terminal", [True, False], ids=["existing-record", "no-terminal"])
+def test_mainnet_link_refuses_existing_record_or_unattended_input(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, terminal: bool
+) -> None:
+    source = tmp_path / "credentials.json"
+    prior = _credential_source(source).read_bytes() if terminal else None
+    monkeypatch.setattr(bybit_mainnet_launcher.sys.stdin, "isatty", lambda: terminal)
+    monkeypatch.setattr(bybit_mainnet_launcher.sys.stdout, "isatty", lambda: terminal)
+
+    def unexpected_handoff(*_: object, **__: object) -> Never:
+        pytest.fail("Refused Mainnet link opened a listener")
+
+    monkeypatch.setattr(bybit_mainnet_launcher, "receive_bybit_owner_grant", unexpected_handoff)
+    with pytest.raises(SystemExit, match="2"):
+        bybit_mainnet_launcher.main(_link_args(source))
+    assert (source.read_bytes() if source.exists() else None) == prior
+
+
+@pytest.mark.skipif(os.environ.get("BYBIT_QUANT_TESTNET_HOST_PROBE") != "1", reason="requires the built DSH Host")
+def test_mainnet_dsh_link_provisions_signed_read_only_preflight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = Path(__file__).resolve().parents[4]
+    key = tmp_path / "vault-key"
+    key.touch(mode=0o600)
+    key.write_bytes(b64encode(bytes(range(32))))
+    monkeypatch.setenv(KEY_FILE_ENV, str(key))
+    local_env = {"PATH": os.environ["PATH"], KEY_FILE_ENV: str(key)}
+    source = tmp_path / "live" / "credentials.json"
+    master, slave = pty.openpty()
+    with subprocess.Popen(
+        [sys.executable, "-I", "-m", "quant_engine.bybit_mainnet_launcher", *_link_args(source)],
+        env=local_env,
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+    ) as worker:
+        os.close(slave)
+        try:
+            code = _read_link_code(master)
+            offer = Path("/tmp").resolve() / f"bq-oauth-{code.split('.', 1)[0]}"
+            fixture = json.dumps({"link": code, "pair": _SECRETS}).encode()
+            for mode in ("remote", "wrong-environment", "other-uid", "wrong-code", "valid", "replay"):
+                result = subprocess.run(
+                    [
+                        "node",
+                        "apps/dsh-plugin/test/bybit-owner-handoff-process.ts",
+                        str(tmp_path),
+                        mode,
+                        "testnet" if mode == "wrong-environment" else "live",
+                    ],
+                    cwd=root,
+                    env=local_env,
+                    input=fixture,
+                    capture_output=True,
+                    timeout=8,
+                    check=False,
+                )
+                assert result.returncode == 0, mode
+                assert result.stdout == b"built_host_bybit_owner_handoff_ok\n"
+                if mode == "valid":
+                    assert worker.wait(timeout=4) == 0
+                elif mode != "replay":
+                    assert worker.poll() is None and not source.exists()
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+            os.close(master)
+
+    assert not offer.exists()
+    ciphertext = source.read_bytes()
+    assert source.stat().st_mode & 0o777 == 0o600
+    assert json.loads(ciphertext)["format"] == "bybit-quant-secret-v1"
+    assert _KEY.encode() not in ciphertext and _SECRET not in ciphertext
+
+    transport = FixtureTransport(fixed_clock=False)
+
+    def run_preflight(module: str, arguments: list[str], frames: list[tuple[str, bytes]]) -> None:
+        assert module == "quant_engine.bybit_mainnet_bootstrap"
+        assert len(frames) == 1 and frames[0][0] == "--credentials-fd"
+        reader, writer = os.pipe()
+        try:
+            os.write(writer, frames[0][1])
+        finally:
+            os.close(writer)
+        bybit_mainnet_bootstrap.main([*arguments, f"--credentials-fd={reader}"], transport=transport)
+
+    monkeypatch.setattr(bybit_mainnet_launcher, "exec_with_private_frames", run_preflight)
+    bybit_mainnet_launcher.main(["preflight", *_binding(source)])
+    status = json.loads(capsys.readouterr().out)
+    assert status["status"] == "eligible_for_reconciliation"
+    assert status["order_submission_allowed"] is False
+    assert transport.calls and source.read_bytes() == ciphertext

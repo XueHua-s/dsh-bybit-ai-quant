@@ -25,6 +25,7 @@ export async function probeBybitAuthorization(service: BybitAuthorizationService
   const previousFetch = globalThis.fetch
   let calls = 0
   let callback: Promise<void> | undefined
+  let local = false
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input))
     if (url.origin !== 'https://api2-testnet.bybit.com') throw new Error('unexpected managed OAuth probe destination')
@@ -33,7 +34,7 @@ export async function probeBybitAuthorization(service: BybitAuthorizationService
       url.pathname === '/oauth/v1/public/access_token' &&
       init?.method === 'POST' &&
       new URLSearchParams(String(init.body)).get('code') === 'dsh-managed-code-fixture'
-    if (tokens) return Response.json({ retCode: 0, result: { access_token: 'dsh-managed-token-fixture' } })
+    if (tokens && !local) return Response.json({ retCode: 0, result: { access_token: 'dsh-managed-token-fixture' } })
     if (
       url.pathname !== '/oauth/v1/resource/restrict/ai_accounts' ||
       new Headers(init?.headers).get('authorization') !== 'Bearer dsh-managed-token-fixture'
@@ -46,37 +47,55 @@ export async function probeBybitAuthorization(service: BybitAuthorizationService
     if (url.search !== '?sub_member_id=42') throw new Error('the probe selected an unexpected account')
     return Response.json({
       retCode: 0,
-      result: { sub_member_id: '42', api_key: 'dsh-managed-key-fixture', api_secret: 'dsh-managed-pair-fixture' },
+      result: {
+        sub_member_id: '42',
+        api_key: 'dsh-managed-key-fixture',
+        api_secret: local ? 'dsh-managed-manual-pair-fixture' : 'dsh-managed-pair-fixture',
+      },
     })
   }
   try {
-    const result = await service.begin({
-      key: TESTNET_AUTHORIZATION_KEY,
-      method: 'oauth',
-      signal,
-      interaction: {
-        notify(notice) {
-          const consent = new URL(notice.url ?? '')
-          if (consent.origin !== 'https://testnet.bybit.com') throw new Error('unexpected managed OAuth consent origin')
-          const target = new URL(consent.searchParams.get('redirect_uri') ?? '')
-          if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || target.pathname !== '/callback') {
-            throw new Error('the managed OAuth callback escaped loopback')
-          }
-          target.searchParams.set('state', consent.searchParams.get('state') ?? '')
-          target.searchParams.set('code', 'dsh-managed-code-fixture')
-          callback = sendCallback(target)
-          void callback.catch(() => controller.abort())
+    for (const method of ['oauth', 'oauth_local']) {
+      local = method === 'oauth_local'
+      calls = 0
+      callback = undefined
+      let tokenPrompts = 0
+      const result = await service.begin({
+        key: TESTNET_AUTHORIZATION_KEY,
+        method,
+        signal,
+        interaction: {
+          notify(notice) {
+            const consent = new URL(notice.url ?? '')
+            if (consent.origin !== 'https://testnet.bybit.com')
+              throw new Error('unexpected managed OAuth consent origin')
+            const target = new URL(consent.searchParams.get('redirect_uri') ?? '')
+            if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || target.pathname !== '/callback') {
+              throw new Error('the managed OAuth callback escaped loopback')
+            }
+            if (local) return
+            target.searchParams.set('state', consent.searchParams.get('state') ?? '')
+            target.searchParams.set('code', 'dsh-managed-code-fixture')
+            callback = sendCallback(target)
+            void callback.catch(() => controller.abort())
+          },
+          async prompt(prompt) {
+            if (prompt.kind === 'secret' && local && !prompt.signal.aborted) {
+              tokenPrompts++
+              return 'dsh-managed-token-fixture'
+            }
+            if (prompt.kind !== 'select' || prompt.options[0]?.id !== '42' || prompt.options.length !== 1) {
+              throw new Error('the managed OAuth prompt did not match the fixture account')
+            }
+            return '42'
+          },
         },
-        async prompt(prompt) {
-          if (prompt.kind !== 'select' || prompt.options[0]?.id !== '42' || prompt.options.length !== 1) {
-            throw new Error('the managed OAuth prompt did not match the fixture account')
-          }
-          return '42'
-        },
-      },
-    })
-    await callback
-    if (result.status !== 'authorized' || calls !== 3) throw new Error('DSH did not commit the synthetic OAuth attempt')
+      })
+      await callback
+      if (result.status !== 'authorized' || calls !== (local ? 2 : 3) || tokenPrompts !== Number(local)) {
+        throw new Error('DSH did not commit the synthetic OAuth attempt')
+      }
+    }
   } finally {
     globalThis.fetch = previousFetch
     controller.abort()

@@ -175,6 +175,9 @@ export const schema = {
           },
           {
             "$ref": "#/components/schemas/DshConnectCancel"
+          },
+          {
+            "$ref": "#/components/schemas/DshConnectSubmitToken"
           }
         ],
         "title": "DshConnectAction"
@@ -246,6 +249,36 @@ export const schema = {
           "id"
         ],
         "title": "DshConnectSelect",
+        "type": "object"
+      },
+      "DshConnectSubmitToken": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "submit_token",
+            "title": "Action",
+            "type": "string"
+          },
+          "attempt": {
+            "pattern": "^[a-zA-Z0-9_-]{32}$",
+            "title": "Attempt",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "pattern": "^[!-~]+$",
+            "title": "Token",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "action",
+          "attempt",
+          "token"
+        ],
+        "title": "DshConnectSubmitToken",
         "type": "object"
       },
       "DshDecisionResponse": {
@@ -355,7 +388,10 @@ export const schema = {
             "type": "string"
           },
           "stage": {
-            "const": "open_browser",
+            "enum": [
+              "open_browser",
+              "enter_token"
+            ],
             "title": "Stage",
             "type": "string"
           },

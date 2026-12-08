@@ -123,7 +123,7 @@ export interface components {
             state: "disabled" | "not_configured" | "environment_rejected" | "starting" | "running" | "idle" | "backoff" | "blocked" | "stopping";
         };
         /** DshConnectAction */
-        DshConnectAction: components["schemas"]["DshConnectBegin"] | components["schemas"]["DshConnectSelect"] | components["schemas"]["DshConnectCancel"];
+        DshConnectAction: components["schemas"]["DshConnectBegin"] | components["schemas"]["DshConnectSelect"] | components["schemas"]["DshConnectCancel"] | components["schemas"]["DshConnectSubmitToken"];
         /** DshConnectBegin */
         DshConnectBegin: {
             /**
@@ -155,6 +155,18 @@ export interface components {
             attempt: string;
             /** Id */
             id: string;
+        };
+        /** DshConnectSubmitToken */
+        DshConnectSubmitToken: {
+            /**
+             * Action
+             * @constant
+             */
+            action: "submit_token";
+            /** Attempt */
+            attempt: string;
+            /** Token */
+            token: string;
         };
         DshDecisionResponse: components["schemas"]["DshSimulationDecisions"] | components["schemas"]["DshResearchDecisions"];
         /** DshGatewayError */
@@ -191,9 +203,9 @@ export interface components {
             attempt: string;
             /**
              * Stage
-             * @constant
+             * @enum {string}
              */
-            stage: "open_browser";
+            stage: "open_browser" | "enter_token";
             /** Url */
             url: string;
         };

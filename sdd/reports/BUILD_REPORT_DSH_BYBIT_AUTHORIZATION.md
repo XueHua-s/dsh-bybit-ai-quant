@@ -2,6 +2,21 @@
 
 使用 Bybit OAuth 选定的 AI 子账户。新版 Bundle 在 DSH 设置中注册官方授权流程，调起 Bybit PKCE，待用户选择现有子账户后把凭证交给 DSH 凭证提供方。Host 在签名读取时解析当前环境的完整凭证对。独立 Testnet 原生进程可以继续使用命令行 OAuth 选出的同一子账户，沿用受保护的凭证文件与私有管道。下单需要独立的风控和审批。 [设计](../features/DESIGN_DSH_BYBIT_AUTHORIZATION.md) · [Bybit OAuth](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [DSH 凭证接口](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/docs/subsystems/credentials.md)
 
+## 2026-12-09 本机 OAuth 与主网交接
+
+Bundle 1.8.3 与引擎 0.5.3 补齐了 OAuth 成功页未返回本机回调时的输入路径。DSH 本机设置接受掩码输入，Host 只在当前授权尝试内使用短期令牌。浏览器接收按 UID 标记的已有子账户列表。用户选择后，DSH 凭证服务保存该账户的 V5 签名凭证。独立主网启动器用一次性本机交接取得同一份选择并创建新的加密文件。
+
+| 验证命令 | 退出码与结果 |
+| --- | --- |
+| `pnpm run verify`、`pnpm run typecheck:tests`、`pnpm run openapi:check` | 0。构建、格式、类型、SDK 合约和工作区测试通过。 |
+| `node apps/dsh-plugin/test/oauth.ts`、`node apps/dsh-plugin/test/oauth-managed.ts`、`node apps/dsh-plugin/test/client-settings.ts`、`node apps/dsh-plugin/test/dashboard-origin.ts` | 0。12 项 CLI OAuth 场景以及回调、令牌、来源、过大输入、重复提交、失败后保留凭证和界面恢复场景通过。 |
+| `BYBIT_QUANT_TESTNET_HOST_PROBE=1 UV_OFFLINE=1 uv run --project python --locked --offline pytest -q --tb=short`，限定 Mainnet launcher、Bybit operator launcher 和 Mainnet preflight 测试文件 | 0。60 项通过。实际启动器用受保护套接字交接合成凭证，跨环境、错误 UID、错误一次性码、重复交接和覆盖既有文件均被拒绝。签名只读预检使用合成 Bybit 响应。 |
+| `pnpm run python:lint`、`pnpm run python:typecheck`、`BYBIT_QUANT_TESTNET_HOST_PROBE=1 UV_OFFLINE=1 caffeinate -i uv run --project python --locked --offline pytest -q --tb=short --disable-warnings` | 0。Ruff 和 Pyright 通过，完整回归 1,229 项通过、83 项跳过。 |
+| `pnpm --dir apps/dsh-plugin run bundle:check --archive <1.8.3 archive>`、`DSH_BUNDLE_ARCHIVE=<1.8.3 archive> pnpm --dir apps/dsh-plugin run bundle:lifecycle` | 0。实际 DSH 0.2.2-rc.5 的 Plugin Manager 在临时 Profile 安装、升级、拒绝损坏包后恢复、降级和卸载。官方授权服务验证 PKCE 和本机令牌路径，合成的凭证、策略和历史均保留。第一次生命周期试跑的夹具导入路径错误，修正后重跑通过。 |
+| `pnpm run sbom`、`pnpm exec nx run quant-data:sbom`、`pnpm run security:deps` | 0。更新两份 CycloneDX 清单。npm 和 Python 扫描范围内未发现已知漏洞，Python 跳过六个可编辑工作区包。 |
+
+实网公开时钟、品种资料和最新报价返回 HTTP 200 及 Bybit code 0。报价为 47,534.20 USDT，`BTCUSDT` 的最小数量 0.001 BTC 对应 47.53420 USDT 名义额。当前本机主网账本以只读模式检查，Alembic 为 `0035_mainnet_proposal_timing`，完整性通过，委托命令和策略请求各 0 行。主网签名 GET、保护启动及真实首笔订单仍待验收。需要通过本机 OAuth 取得经 Bybit 重新签发且未披露的 V5 签名凭证。 [主网运行手册](../../docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
+
 ## 已批准的 Testnet OAuth 验收
 
 用户批准使用选定的 Testnet OAuth 子账户验收一笔小额 IOC 开仓，并单独批准用只减仓操作清理该笔测试持仓。启动器核对本机 OAuth 来源、选定的子账户和签名权限。人工验收的开仓限定 `SOLUSDT`、`0.1 SOL`、最高 `10` 测试 USDT 名义额。原生引擎的账户划转、提现和借贷入口受执行白名单约束。 [执行边界](../features/DESIGN_DSH_BYBIT_AUTHORIZATION.md#用户批准的-testnet-oauth-验收)

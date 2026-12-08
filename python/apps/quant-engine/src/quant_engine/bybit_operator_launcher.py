@@ -27,7 +27,7 @@ from quant_execution.bybit_preflight import (
     run_testnet_preflight,
 )
 
-from .bybit_owner_handoff import receive_testnet_owner_grant
+from .bybit_owner_handoff import receive_bybit_owner_grant
 from .bybit_private_frame import (
     exec_with_private_frames,
     parse_private_object,
@@ -349,8 +349,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             if args.command == "link-dsh":
                 if not sys.stdin.isatty() or not sys.stdout.isatty():
                     raise ValueError("An interactive terminal is required")
-                receive_testnet_owner_grant(
-                    args.expected_uid, lambda code: print(f"DSH Settings link code: {code}", flush=True), persist
+                receive_bybit_owner_grant(
+                    args.expected_uid,
+                    lambda code: print(f"DSH Settings link code: {code}", flush=True),
+                    persist,
+                    environment="testnet",
                 )
             else:
                 with warnings.catch_warnings():

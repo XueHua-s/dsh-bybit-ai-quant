@@ -30,3 +30,16 @@ TypeScript 单元测试覆盖以上边界，使用真实 DSH 的一次性官方�
 | AT-15 | 构建原生 Testnet 节点时，行情和品种目录客户端使用显式匿名配置。独立执行客户端固定 Testnet 和 Linear。公开接口、私有读流和订单流只能调用各自允许的操作。运行包中检查未列出的 SDK 方法、借款、偿还、账户模式及杠杆变更在调用第三方 SDK 之前被拒绝。 |
 | AT-16 | 用户明确批准后，可信启动器可在当前一次验收中接受已绑定子账户的 Testnet OAuth 固定范围。授权与凭证的环境、资料标识和预期 UID 经私有管道传递。签名范围超出已审核权限、主账户、缺少有效从属身份、另一 UID、过期、只读和任意提现权限仍拒绝。普通密钥、Demo、Mainnet 和自动策略委托无法借此准入。 |
 | AT-17 | 从同一 Testnet OAuth 完成实际保护预检，以已批准的有限价小额订单通过 Nautilus 下单。使用同一账本核对原订单、成交、签名持仓和保护状态，单独为本次产生的测试仓位生成有界退出指令。用停启复查证明原请求不会重发。 |
+
+## 2026-12-09 OAuth 交付路径漂移
+
+官方 Bybit Agent Connect 文档说明无本机回调时，授权成功页可显示短期访问令牌。现有托管流程只等待 PKCE 回调，因此在该交付路径下会停在授权页。此处补齐同一授权尝试内的受保护 `secret` 输入，交换完成后只保留用户明确选择的 AI 子账户凭证。主网独立所有者增加本机一次性交接，复用签名预检已经支持的加密记录格式。
+
+| ID | 可执行验收 |
+| --- | --- |
+| AT-18 | When Bybit completes authorization without a local callback, the Host shall expose a masked one-time token prompt with the original consent link and shall exchange the in-memory token through `/oauth/v1/resource/restrict/ai_accounts`. |
+| AT-19 | If the token is invalid, oversized, submitted for another attempt, or the attempt expires, then the Host shall reject it without persisting it or exposing it in a response, log, error, or credential record. |
+| AT-20 | When the PKCE callback wins the same attempt, the Host shall withdraw the token prompt and continue the existing callback exchange without changing the stored credential contract. |
+| AT-21 | When the Mainnet operator starts a local link for an independently verified UID and confirms it in DSH Settings, the launcher shall create an encrypted live credential source for the existing signed preflight. |
+| AT-22 | If the environment, UID, offer code or destination record differs from the expected state, then the link shall fail without replacing an existing credential. Testnet links shall continue to work with the existing proof domain. |
+| AT-23 | When the terminal OAuth `start` command opens a callback listener, it shall report success after the matching callback is durably saved and exit nonzero on refusal or timeout. |

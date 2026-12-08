@@ -12,7 +12,7 @@
 | **BRAINSTORM** | `sdd/features/BRAINSTORM_DSH_AUTONOMOUS_MAINNET_AGENT.md` |
 | **DEFINE** | `sdd/features/DEFINE_DSH_AUTONOMOUS_MAINNET_AGENT.md` |
 | **DESIGN** | `sdd/features/DESIGN_DSH_AUTONOMOUS_MAINNET_AGENT.md` |
-| **Status** | Bundle 1.8.2 and engine 0.5.2 passed isolated owner and workspace verification. Electron shows Bundle 1.8.2 running. Current signed Mainnet verification awaits a replacement OAuth signing credential. The first real order, fill and recovery are pending local user acceptance. |
+| **Status** | Bundle 1.8.3 and engine 0.5.3 passed isolated OAuth, owner and workspace verification. Current signed Mainnet verification awaits a replacement OAuth signing credential. The first real order, fill and recovery are pending local user acceptance. [OAuth acceptance](BUILD_REPORT_DSH_BYBIT_AUTHORIZATION.md#2026-12-09-本机-oauth-与主网交接) |
 
 ---
 

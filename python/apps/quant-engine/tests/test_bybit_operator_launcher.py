@@ -259,7 +259,7 @@ def test_dsh_link_expiration_unpublishes_the_listener(monkeypatch: pytest.Monkey
         pytest.fail("Expired handoff was persisted")
 
     with pytest.raises(TimeoutError):
-        handoff.receive_testnet_owner_grant("81234567", show, unexpected_commit)
+        handoff.receive_bybit_owner_grant("81234567", show, unexpected_commit, environment="testnet")
     assert len(folders) == 1 and not folders[0].exists()
 
 
@@ -299,9 +299,15 @@ def test_dsh_link_reuses_managed_oauth_after_host_exit(
             endpoint = Path("/tmp").resolve() / f"bq-oauth-{code.split('.', 1)[0]}" / "owner.sock"
             assert endpoint.stat().st_mode & 0o777 == 0o600
             fixture = json.dumps({"link": code, "pair": _FIXTURE}).encode()
-            for mode in ("live", "other-uid", "wrong-code", "valid", "replay"):
+            for mode in ("wrong-environment", "other-uid", "wrong-code", "valid", "replay"):
                 result = subprocess.run(
-                    ["node", "apps/dsh-plugin/test/bybit-owner-handoff-process.ts", str(tmp_path), mode],
+                    [
+                        "node",
+                        "apps/dsh-plugin/test/bybit-owner-handoff-process.ts",
+                        str(tmp_path),
+                        mode,
+                        "live" if mode == "wrong-environment" else "testnet",
+                    ],
                     cwd=root,
                     env=local_env,
                     input=fixture,

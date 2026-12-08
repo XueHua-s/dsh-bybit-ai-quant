@@ -6,7 +6,7 @@ Local credential storage and explicit legacy-record protection: [encrypted stora
 
 ## Prepare the owner
 
-Stop the owner, verify a recovery backup of its dedicated SQLite database and apply Alembic revision `0035_mainnet_proposal_timing` or newer before launching engine 0.5.2. The database retains reconciliation evidence, approvals, emergency revocations, position-exit records, strategy requests, request admission times and the IDs abandoned during Host recovery. Existing requests without a recorded time retain an unknown age. Downgrade refuses to erase existing authority, dispatch, emergency, position-exit, strategy-audit or proposal-timing records. Keep the database in an operator-controlled directory. The owner keeps a second lock for the Bybit UID under the current user's private `~/.bybit-quant-mainnet` directory, which prevents the same user from running a second owner for the same UID through another database. [Migration and recovery](../../sdd/reports/ADR_MIGRATION_BACKUP.md)
+Stop the owner, verify a recovery backup of its dedicated SQLite database and apply Alembic revision `0035_mainnet_proposal_timing` or newer before launching engine 0.5.3. The database retains reconciliation evidence, approvals, emergency revocations, position-exit records, strategy requests, request admission times and the IDs abandoned during Host recovery. Existing requests without a recorded time retain an unknown age. Downgrade refuses to erase existing authority, dispatch, emergency, position-exit, strategy-audit or proposal-timing records. Keep the database in an operator-controlled directory. The owner keeps a second lock for the Bybit UID under the current user's private `~/.bybit-quant-mainnet` directory, which prevents the same user from running a second owner for the same UID through another database. [Migration and recovery](../../sdd/reports/ADR_MIGRATION_BACKUP.md)
 
 For a new SQLite owner, initialize a database in a private directory and migrate it from the workspace. For an existing owner, set `MAINNET_DB` to its migrated ledger.
 
@@ -20,10 +20,23 @@ sqlite3 "$MAINNET_DB" 'SELECT version_num FROM alembic_version;'
 
 ### Connect with Bybit OAuth
 
-Bybit OAuth authorizes the selected AI subaccount and retrieves its credential pair for signing V5 requests. For dashboard reads, authorize in **Bybit → Settings → Connect with Bybit OAuth**. The DSH-managed Mainnet grant stays in DSH. For the independent owner, use the terminal OAuth flow to write a private source the launcher can read. [Bybit OAuth guide](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [Bybit V5 authentication](https://bybit-exchange.github.io/docs/v5/guide#authentication)
+Bybit OAuth retrieves the selected AI subaccount's V5 signing credential. Use a local DSH Mainnet Profile on the same machine as the owner. Pair Bundle 1.8.3 and engine 0.5.3 or later for the one-time DSH handoff. [Bybit OAuth guide](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [Bybit V5 authentication](https://bybit-exchange.github.io/docs/v5/guide#authentication)
 
 1. In Bybit, verify the UID of the existing AI subaccount. The Mainnet owner accepts the exact signed Unified-account contract grant `ContractTrade: ["Order", "Position"]` plus `Derivatives: ["DerivativesTrade"]`. Every other active permission, including wallet transfers, rejects admission with `permissions_unknown_or_excessive`. The owner verifies the actual signed `/v5/user/query-api` response before private-stream login and every reconciliation. [Modify Sub API Key](https://bybit-exchange.github.io/docs/v5/user/modify-sub-apikey) · [Signed permission fields](https://bybit-exchange.github.io/docs/v5/user/apikey-info)
-2. Reuse the owner's local OAuth directory if it has an active or renewable grant. For a first run, create a private directory and run `connect`. Open the URL printed in the terminal on the same machine and sign in to the Bybit main account that owns the AI subaccount. Review the grant and authorize. If Bybit displays `Subaccount does not support authorization`, switch to the main account and reopen the link. Start a fresh session if the link has expired. Keep the terminal running until the callback completes. List the accounts, then set `MAINNET_UID` to the independently verified AI subaccount UID before selecting it. The CLI writes the selected credential pair to an encrypted local file. Use the same directory for all three commands.
+2. Open **Bybit → Settings → Connect with Bybit OAuth**. Sign in to the Bybit main account that owns the AI subaccount, review the grant, and authorize. If Bybit displays an access token on its success page, paste a fresh, private token into the masked DSH Settings field. Return to DSH and select the verified UID. An OAuth link expires after five minutes. Start a new attempt when it expires.
+3. Set `MAINNET_UID` to the verified AI subaccount UID. In an interactive terminal on that machine, choose a new file in a private directory and run the link command. After it displays a one-time code, enter the code under **Link the independent Mainnet engine** in DSH Settings. Keep the terminal open until it confirms that the encrypted record was created. The launcher binds the environment and UID and refuses to replace an existing file. The link code expires after three minutes.
+
+```sh
+umask 077
+MAINNET_CREDENTIAL_DIR="$(mktemp -d "$HOME/.bybit-mainnet-oauth.XXXXXX")"
+MAINNET_CREDENTIAL_SOURCE="$MAINNET_CREDENTIAL_DIR/credentials.json"
+pnpm mainnet:owner link-dsh \
+  --credentials-file "$MAINNET_CREDENTIAL_SOURCE" \
+  --profile-ref mainnet-account-profile \
+  --expected-uid "${MAINNET_UID:?Set MAINNET_UID to the verified Bybit subaccount UID}"
+```
+
+For terminal-only installations with a reachable browser callback, use the bundled OAuth CLI. Keep `connect` running until the browser returns to the local listener. Use the same private directory for all three commands. Select only the UID independently verified in Bybit.
 
 ```sh
 MAINNET_OAUTH_HOME="$(mktemp -d "$HOME/.bybit-mainnet-oauth.XXXXXX")"
@@ -35,7 +48,7 @@ MAINNET_CREDENTIAL_SOURCE="$MAINNET_OAUTH_HOME/bybit-quant/live/credentials.json
 
 ### Resume OAuth after a signing credential is disclosed
 
-Another OAuth consent can return the same V5 signing key for the selected UID. If that key has been disclosed, keep the owner protected and ask Bybit Support whether it can reissue the OAuth signing pair for the existing AI subaccount. [Bybit OAuth guide](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [Bybit Support](https://www.bybit.com/en/help-center/s/webform)
+Another OAuth consent can return the same V5 signing key for the selected UID. If a token or signing credential was disclosed, revoke the affected authorization or signing key in Bybit. Keep the owner protected while Bybit confirms reissuance for the existing AI subaccount. [Bybit OAuth guide](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [Bybit Support](https://www.bybit.com/en/help-center/s/webform)
 
 Once Bybit confirms reissuance, select the same UID through the local OAuth flow. Reuse an active grant if its token is still private and it retrieves the replacement. Check locally that the signing credential has changed and pass the replacement to preflight.
 

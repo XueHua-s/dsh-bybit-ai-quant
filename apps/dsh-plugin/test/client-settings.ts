@@ -169,13 +169,45 @@ try {
   oauth.requests[3]!.respond({ code: 'not_found' }, 404)
   oauth.check()
   const consentUrl = 'https://testnet.bybit.com/oauth?state=synthetic'
-  oauth.requests[4]!.respond({ attempt: currentAttempt, stage: 'open_browser', url: consentUrl })
+  oauth.requests[4]!.respond({ attempt: currentAttempt, stage: 'enter_token', url: consentUrl })
   await oauth.settle()
   const link = oauth.inspect().find((element) => element.type === 'a')
   assert.equal(link?.props.href, consentUrl)
   assert.equal(link?.props.rel, 'noopener noreferrer')
+  const tokenInput = oauth.inspect().find((element) => element.props.id === 'bq-bybit-access-token')
+  assert.equal(tokenInput?.props.type, 'password')
+  assert.equal(tokenInput?.props.name, undefined)
+  const manual = oauth.inspect().find((element) => element.type === 'form')
+  assert.ok(manual && typeof manual.props.onSubmit === 'function')
+  assert.equal(manual.props.method, 'post')
+  let reset = false
+  manual.props.onSubmit({
+    preventDefault() {},
+    currentTarget: {
+      elements: {
+        namedItem: (key: string) => (key === tokenInput?.props.id ? { value: 'synthetic-browser-access' } : null),
+      },
+      reset: () => {
+        reset = true
+      },
+    },
+  })
+  assert.equal(reset, true)
+  const submit = oauth.requests[5]!
+  assert.equal(submit.input, BYBIT_CONNECT_PATH)
+  assert.equal(submit.init.method, 'POST')
+  assert.equal(submit.init.redirect, 'error')
+  assert.deepEqual(JSON.parse(String(submit.init.body)), {
+    action: 'submit_token',
+    attempt: currentAttempt,
+    token: 'synthetic-browser-access',
+  })
+  submit.respond({ attempt: currentAttempt, stage: 'authorizing' })
+  await oauth.settle()
+  assert.ok(!oauth.inspect().some((element) => element.props.id === tokenInput?.props.id))
+  assert.ok(!oauth.summary().includes('synthetic-browser-access'))
   await delay(350)
-  oauth.requests[5]!.respond({
+  oauth.requests[6]!.respond({
     attempt: currentAttempt,
     stage: 'select_account',
     accounts: [{ id: '1001', label: 'Research account · 1001' }],
@@ -185,12 +217,12 @@ try {
   const select = oauth.inspect().find((element) => element.props.children === 'Research account · 1001')
   assert.ok(select && typeof select.props.onClick === 'function')
   select.props.onClick()
-  const selection = oauth.requests[6]!
+  const selection = oauth.requests[7]!
   assert.deepEqual(JSON.parse(String(selection.init.body)), { action: 'select', attempt: currentAttempt, id: '1001' })
   selection.respond({ attempt: currentAttempt, stage: 'authorized' })
   await oauth.settle()
   assert.equal(authorizationCount, 1)
-  const linkedStatus = oauth.requests[7]!
+  const linkedStatus = oauth.requests[8]!
   assert.equal(linkedStatus.input, BYBIT_OAUTH_PANEL_PATH)
   linkedStatus.respond({ connected: true, accountId: '1001' })
   await oauth.settle()

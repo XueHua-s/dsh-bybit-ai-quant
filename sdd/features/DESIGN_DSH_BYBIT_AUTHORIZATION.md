@@ -81,3 +81,41 @@ Testnet 账本身份由 `TrustedBybitProfile` 使用原有六个账户绑定字�
 保护状态的真实行情采样发现，连接就绪时可能尚无盘口，之后仍有报价或标记价格超过 3 秒的间隔。受批准的开仓和退出在同一原生缓存上等待至多六秒，等待期间不认领委托。如果没有新鲜行情，回到保护循环，在同一不可变审批到期前重新读取签名证据。取到数据后继续检查账户世代、审批、品种和全部时效。行情阈值继续使用原有值。
 
 只减仓准备阶段等到可用行情后，在持有账户执行窗口时再次按最终决策时钟读取行情。沙箱在生成成交时使用这次报价的事件时间。只用准备阶段的报价会使成交回执早于准入决定，导致正确的旧回执拒绝逻辑拦截本次沙箱成交。最终读取保证报价检查与准入时钟一致，并维持已有的签名到达顺序约束。
+
+## 2026-12-09 手动访问令牌交付漂移修订
+
+### Decision
+
+| Attribute | Value |
+|---|---|
+| Status | Accepted |
+| Source | Official Bybit Agent Connect delivery paths and observed DSH behavior |
+| Choice | A local DSH settings attempt races the loopback PKCE callback against a DSH `secret` prompt. The prompt sends a short-lived access token over the authenticated local Host action. The flow keeps it in memory while it lists accounts and retrieves the selected pair from the fixed Bybit environment. Other DSH callers retain the callback-only method. |
+| Rationale | Bybit explicitly supports a success-page token when no callback reaches the local agent. DSH authorization already defines masked `secret` prompts and per-prompt cancellation. |
+| Alternatives Rejected | Accepting a token in chat or URL would expose a bearer credential. Persisting the bearer token would duplicate the credential lifecycle and expand the blast radius. |
+| Consequences | The settings panel needs a token-submit action and an `enter_token` status. A successful commit still contains only the selected sub-account API pair. |
+
+### Contract changes
+
+- `DshConnectAction` gains `submit_token` with an attempt identifier and bounded token field.
+- `DshOAuthAttempt` gains `enter_token` with the original validated consent URL.
+- The managed flow shares account selection and record commit across both methods. Its local method races the PKCE result with a cancellable secret prompt and validates the token before any upstream request. The losing input closes before account lookup.
+- The Host never returns the submitted token, and all failure messages are fixed strings.
+- Use the subaccount UID as the Settings label so provider-supplied free text never enters the authorization prompt. The CLI keeps its existing account-list format.
+- The legacy terminal `start` command observes the same listener's terminal result. A refused or expired callback exits nonzero; the successful callback still stores only encrypted pending state for `exchange`.
+- Mainnet settings may link the selected account to the separate owner with a one-time receiver offer. The receiver independently binds the expected UID. Mainnet and Testnet use distinct HMAC proof domains. The Mainnet receiver creates an encrypted, exclusive file in the existing live OAuth selection format, which the launcher already reads for signed preflight and protected startup. Linking performs no signed preflight, changes no exchange permissions and carries no entry authority.
+
+### File manifest extension
+
+| Path | Purpose |
+|---|---|
+| `python/apps/quant-engine/src/quant_engine/dsh_gateway_contract.py` and `contracts/openapi/quant-dsh.v1.json` | Define and regenerate the submit-token action and enter-token response schemas. |
+| `packages/ts/quant-api-client/src/generated/dsh-{paths,schema}.ts` | Regenerate the strict wire types and validators. |
+| `apps/dsh-plugin/src/lib/bybit-managed-authorization.ts` | Race callback and masked token prompt. |
+| `apps/dsh-plugin/src/host-bybit-oauth-panel.ts` and local origin/protocol helpers | Gate the local secret prompt, consume the token and project status. |
+| `apps/dsh-plugin/src/client-bybit-oauth.ts` | Render the masked token form and preserve the consent link. |
+| `apps/dsh-plugin/src/client-settings-strings.ts` | Add bilingual prompt and status strings. |
+| `apps/dsh-plugin/src/lib/bybit-oauth.ts` and `apps/dsh-plugin/scripts/bybit-oauth.ts` | Report the terminal callback's result to the command caller. |
+| `apps/dsh-plugin/src/lib/bybit-owner-handoff.ts`, `python/apps/quant-engine/src/quant_engine/bybit_owner_handoff.py` and the two owner launchers | Share the one-shot protocol with a Mainnet proof domain and persist a new encrypted live selection. |
+| OAuth, settings, official lifecycle fixture and native process tests | Exercise both input paths, rejection and cancellation, and the live/Testnet handoff boundary. |
+| Bundle/engine versions, SBOMs, CI, bilingual READMEs, runbook, Build Report and Handoff | Release the paired Bundle and launcher, show the operator path and record verification. |

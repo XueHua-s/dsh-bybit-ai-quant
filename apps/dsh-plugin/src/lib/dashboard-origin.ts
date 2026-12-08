@@ -17,6 +17,13 @@ export function dashboardOriginAllowed(request: Request, target: URL): boolean {
   return origin === null || sameOrigin || bridgeOrigin
 }
 
+/** Credential inputs also require a local browser authority, even on a trusted Web Profile. */
+export function localDashboardOriginAllowed(request: Request, target: URL): boolean {
+  const origin = request.headers.get('origin')
+  if (origin === null || !dashboardOriginAllowed(request, target)) return false
+  return isLocalAuthority(target.host) && isLocalAuthority(request.headers.get('host') ?? target.host)
+}
+
 function isLocalBridgeOrigin(origin: string, target: URL, authority: string | null): boolean {
   if (target.hostname !== 'dsh.internal' || authority === null) return false
   if (!isLocalAuthority(authority)) return false
@@ -28,12 +35,7 @@ function isLocalBridgeOrigin(origin: string, target: URL, authority: string | nu
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false
   if (authority === 'dsh.internal') {
-    return (
-      parsed.hostname === 'dsh.internal' ||
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1' ||
-      parsed.hostname === '::1'
-    )
+    return isLocalAuthority(parsed.host)
   }
   return parsed.host === authority
 }
@@ -45,7 +47,7 @@ function isLocalAuthority(authority: string): boolean {
       parsed.hostname === 'dsh.internal' ||
       parsed.hostname === 'localhost' ||
       parsed.hostname === '127.0.0.1' ||
-      parsed.hostname === '::1'
+      parsed.hostname === '[::1]'
     )
   } catch {
     return false

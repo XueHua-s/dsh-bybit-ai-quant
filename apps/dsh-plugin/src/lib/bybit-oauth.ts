@@ -85,7 +85,7 @@ export class BybitOAuth {
     }
   }
 
-  async start(): Promise<{ authorizeUrl: string; port: number }> {
+  async start(): Promise<{ authorizeUrl: string; port: number; received: Promise<void> }> {
     await ensureBybitPrivateDirectory(this.directory)
     const callback = await openBybitAuthorization(this.env, new AbortController().signal, async (proof) => {
       if (this.read(this.initFile, 'bybit-oauth-init')?.state !== proof.state)
@@ -109,7 +109,9 @@ export class BybitOAuth {
       callback.close()
       throw new Error('Could not prepare the Bybit OAuth callback')
     }
-    return { authorizeUrl: callback.url, port: callback.port }
+    const received = callback.code.then(() => undefined).finally(callback.close)
+    void received.catch(() => undefined)
+    return { authorizeUrl: callback.url, port: callback.port, received }
   }
 
   async exchange(): Promise<void> {

@@ -3,11 +3,15 @@
  * callback test opens a loopback HTTP listener; no Bybit request is performed.
  */
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
 import { BybitOAuth, BybitTestnetOAuth } from '../dist/lib/bybit-oauth.js'
 import { resolveSettings, selectCredentialPair } from '../dist/lib/host-config.js'
 import { readSecretObject } from '../dist/lib/credential-vault.js'
@@ -54,7 +58,7 @@ try {
     globalThis.fetch = async () => {
       throw new Error('unexpected outbound request')
     }
-    const { authorizeUrl, port } = await oauth.start()
+    const { authorizeUrl, port, received } = await oauth.start()
     const authorize = new URL(authorizeUrl)
     const init = readSecretObject(oauth.initFile, { purpose: 'bybit-oauth-init', environment: oauth.env }) as {
       state: string
@@ -74,10 +78,43 @@ try {
     await assert.rejects(oauth.exchange(), /OAuth callback validation failed/)
     assert.equal(existsSync(oauth.callbackFile), false)
     assert.equal(await requestCallback(port, `state=${encodeURIComponent(init.state)}&code=callback-fixture`), 200)
+    await received
     assert.equal(
       readSecretObject(oauth.callbackFile, { purpose: 'bybit-oauth-callback', environment: oauth.env })?.state,
       init.state,
     )
+  })
+
+  await check('terminal start stays alive through callback and reports cancellation as a failure', async () => {
+    for (const declined of [false, true]) {
+      const home = tempDirectory()
+      const cli = fileURLToPath(new URL('../dist/cli/bybit-oauth.js', import.meta.url))
+      const child = spawn(process.execPath, [cli, 'start'], {
+        env: { DSH_HOME: home, BYBIT_QUANT_VAULT_KEY_FILE: vault.keyFile },
+        stdio: ['ignore', 'pipe', 'ignore'],
+        signal: AbortSignal.timeout(8_000),
+      })
+      const closed = once(child, 'close')
+      void closed.catch(() => undefined)
+      const lines = createInterface({ input: child.stdout })
+      const iterator = lines[Symbol.asyncIterator]()
+      try {
+        const output: unknown = (await iterator.next()).value
+        assert.ok(typeof output === 'string' && output.startsWith('[TESTNET] Authorize Bybit Testnet: '))
+        const consent = new URL(output.slice('[TESTNET] Authorize Bybit Testnet: '.length))
+        const target = new URL(consent.searchParams.get('redirect_uri') ?? '')
+        target.searchParams.set('state', consent.searchParams.get('state') ?? '')
+        target.searchParams.set(declined ? 'error' : 'code', declined ? 'access_denied' : 'cli-code-fixture')
+        assert.equal(await requestCallback(Number(target.port), target.search.slice(1)), declined ? 403 : 200)
+        assert.deepEqual(await closed, [declined ? 1 : 0, null])
+        const oauth = new BybitOAuth(join(home, 'bybit-quant'))
+        assert.equal(existsSync(oauth.callbackFile), !declined)
+        assert.equal(existsSync(oauth.tokenFile), false)
+      } finally {
+        lines.close()
+        if (child.exitCode === null && child.signalCode === null) child.kill()
+      }
+    }
   })
 
   await check('one-step connection can select an account with an access-only grant', async () => {

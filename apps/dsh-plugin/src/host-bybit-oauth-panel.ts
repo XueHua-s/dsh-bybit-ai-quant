@@ -9,19 +9,20 @@ import {
 } from './bybit-oauth-panel-contract.js'
 import type { BybitAuthorizationAction, BybitAuthorizationStep } from './bybit-oauth-panel-contract.js'
 import type { HostRuntime } from './host-runtime.js'
-import { dashboardOriginAllowed } from './lib/dashboard-origin.js'
+import { dashboardOriginAllowed, localDashboardOriginAllowed } from './lib/dashboard-origin.js'
 import {
+  BYBIT_LOCAL_OAUTH_METHOD,
   bybitAuthorizationKey,
   readManagedBybitAccount,
   registerBybitAuthorization,
   type BybitAuthorizationService,
 } from './lib/bybit-managed-authorization.js'
-import { BYBIT_OAUTH_TIMEOUT_MS } from './lib/bybit-oauth-protocol.js'
+import { BYBIT_OAUTH_TIMEOUT_MS, bybitSecret } from './lib/bybit-oauth-protocol.js'
 import type { OAuthEnvironment } from './lib/bybit-oauth-protocol.js'
-import { linkNativeTestnetOwner } from './lib/bybit-owner-handoff.js'
+import { linkNativeBybitOwner } from './lib/bybit-owner-handoff.js'
 
 const ATTEMPT_ID = /^[a-zA-Z0-9_-]{32}$/u
-const BODY_LIMIT = 1024
+const BODY_LIMIT = 8_448
 const MAX_REMEMBERED_ATTEMPTS = 32
 
 type Attempt = {
@@ -31,7 +32,7 @@ type Attempt = {
   running: boolean
   retainUntil: number
   selected?: string
-  select?: ((id: string) => void) | undefined
+  answer: ((value: string) => void) | undefined
 }
 
 const json = (body: object, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
@@ -89,13 +90,14 @@ async function parseAction(request: Request, legacy: boolean): Promise<BybitAuth
   }
 }
 
-function beginAttempt(service: BybitAuthorizationService, env: OAuthEnvironment): Attempt {
+function beginAttempt(service: BybitAuthorizationService, env: OAuthEnvironment, local: boolean): Attempt {
   const attempt: Attempt = {
     id: randomBytes(24).toString('base64url'),
     controller: new AbortController(),
     step: { stage: 'waiting' },
     running: true,
     retainUntil: Date.now() + BYBIT_OAUTH_TIMEOUT_MS * 2,
+    answer: undefined,
   }
   const timeout = setTimeout(() => attempt.controller.abort(), BYBIT_OAUTH_TIMEOUT_MS)
   timeout.unref()
@@ -104,27 +106,34 @@ function beginAttempt(service: BybitAuthorizationService, env: OAuthEnvironment)
     .then(() =>
       service.begin({
         key: bybitAuthorizationKey(env),
-        method: 'oauth',
+        method: local ? BYBIT_LOCAL_OAUTH_METHOD : 'oauth',
         signal,
         interaction: {
           notify(notice) {
             if (!signal.aborted && notice.url !== undefined) attempt.step = { stage: 'open_browser', url: notice.url }
           },
           prompt(prompt) {
-            signal.throwIfAborted()
+            const promptSignal = prompt.signal === undefined ? signal : AbortSignal.any([signal, prompt.signal])
+            promptSignal.throwIfAborted()
+            if (prompt.kind === 'secret') {
+              if (!local || attempt.step.stage !== 'open_browser') throw new Error('Bybit OAuth prompt unavailable')
+              attempt.step = { stage: 'enter_token', url: attempt.step.url }
+            } else {
+              attempt.step = { stage: 'select_account', accounts: [...prompt.options] }
+            }
             return new Promise<string>((resolve, reject) => {
               const abort = () => {
-                attempt.select = undefined
+                attempt.answer = undefined
+                if (attempt.step.stage === 'enter_token') attempt.step = { stage: 'authorizing' }
                 reject(new Error('Bybit OAuth attempt cancelled'))
               }
-              signal.addEventListener('abort', abort, { once: true })
-              attempt.select = (id) => {
-                signal.removeEventListener('abort', abort)
-                attempt.select = undefined
+              promptSignal.addEventListener('abort', abort, { once: true })
+              attempt.answer = (value) => {
+                promptSignal.removeEventListener('abort', abort)
+                attempt.answer = undefined
                 attempt.step = { stage: 'authorizing' }
-                resolve(id)
+                resolve(value)
               }
-              attempt.step = { stage: 'select_account', accounts: [...prompt.options] }
             })
           },
         },
@@ -138,6 +147,7 @@ function beginAttempt(service: BybitAuthorizationService, env: OAuthEnvironment)
     })
     .finally(() => {
       clearTimeout(timeout)
+      attempt.answer = undefined
       attempt.running = false
     })
   return attempt
@@ -178,11 +188,7 @@ export function registerBybitOAuthPanel({ ctx, settings }: HostRuntime): void {
             if (url.search === '') {
               try {
                 const account = await readManagedBybitAccount(ctx.credentials, env)
-                return json(
-                  account !== undefined && env === 'testnet'
-                    ? { connected: true, accountId: account.uid }
-                    : { connected: account !== undefined },
-                )
+                return json(account !== undefined ? { connected: true, accountId: account.uid } : { connected: false })
               } catch {
                 return json({ code: 'unavailable' }, 503)
               }
@@ -225,18 +231,23 @@ export function registerBybitOAuthPanel({ ctx, settings }: HostRuntime): void {
               if (prior !== undefined) return reply(prior)
               if (linking || active?.running === true) return json({ code: 'busy' }, 409)
               if (attempts.size >= MAX_REMEMBERED_ATTEMPTS) return json({ code: 'busy' }, 409)
-              active = beginAttempt(service, env)
+              active = beginAttempt(service, env, localDashboardOriginAllowed(request, url))
               attempts.set(action.requestId, active)
               return reply(active)
             }
             if (action.action === 'link_owner') {
-              if (env !== 'testnet') return json({ code: 'forbidden' }, 403)
+              if (env === 'live' && !localDashboardOriginAllowed(request, url)) return json({ code: 'forbidden' }, 403)
               if (linking || active?.running === true) return json({ code: 'busy' }, 409)
               linking = true
               try {
                 const account = await readManagedBybitAccount(ctx.credentials, env)
                 if (account === undefined) return json({ code: 'not_found' }, 404)
-                await linkNativeTestnetOwner(action.code, account, AbortSignal.any([request.signal, lifetime.signal]))
+                await linkNativeBybitOwner(
+                  env,
+                  action.code,
+                  account,
+                  AbortSignal.any([request.signal, lifetime.signal]),
+                )
                 return json({ linked: true })
               } catch {
                 return json({ code: 'native_oauth_handoff_unavailable' }, 409)
@@ -253,18 +264,32 @@ export function registerBybitOAuthPanel({ ctx, settings }: HostRuntime): void {
               }
               return reply(attempt)
             }
+            if (action.action === 'submit_token') {
+              if (path !== BYBIT_CONNECT_PATH || !localDashboardOriginAllowed(request, url))
+                return json({ code: 'forbidden' }, 403)
+              if (
+                attempt.step.stage !== 'enter_token' ||
+                attempt.answer === undefined ||
+                attempt.controller.signal.aborted ||
+                !bybitSecret(action.token, 4096)
+              ) {
+                return json({ code: 'invalid_arguments' }, 422)
+              }
+              attempt.answer(action.token)
+              return reply(attempt)
+            }
             if (attempt.selected !== undefined) {
               return attempt.selected === action.id ? reply(attempt) : json({ code: 'request_conflict' }, 409)
             }
             if (
               attempt.step.stage !== 'select_account' ||
               !attempt.step.accounts.some((account) => account.id === action.id) ||
-              attempt.select === undefined
+              attempt.answer === undefined
             ) {
               return json({ code: 'invalid_arguments' }, 422)
             }
             attempt.selected = action.id
-            attempt.select(action.id)
+            attempt.answer(action.id)
             return reply(attempt)
           },
         }),

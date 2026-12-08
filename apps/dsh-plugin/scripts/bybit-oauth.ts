@@ -18,6 +18,8 @@ try {
     const result = await oauth.start()
     console.log(`[${label}] Authorize Bybit ${env === 'live' ? 'Mainnet' : 'Testnet'}: ${result.authorizeUrl}`)
     console.log(`Callback listening on 127.0.0.1:${result.port}; finish authorization in your browser.`)
+    await result.received
+    console.log(`[${label}] Authorization callback received. Run the OAuth exchange command.`)
   } else if (action === 'exchange') {
     await oauth.exchange()
     console.log(`[${label}] OAuth token stored privately; no token values were printed.`)

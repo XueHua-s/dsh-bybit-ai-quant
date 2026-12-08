@@ -38,12 +38,13 @@ const authorization: BybitAuthorizationService = {
       flows.delete(flow.key)
     }
   },
-  async begin({ key, interaction, signal }) {
+  async begin({ key, method, interaction, signal }) {
     try {
       const flow = flows.get(key)
       assert.ok(flow)
       await flow.run({
         ...interaction,
+        method,
         signal,
         async commit(record) {
           signal.throwIfAborted()
@@ -151,7 +152,7 @@ async function waitFor(attempt: string, stage: BybitAuthorizationAttempt['stage'
 }
 
 async function callback(attempt: BybitAuthorizationAttempt, state: string | null): Promise<number> {
-  assert.equal(attempt.stage, 'open_browser')
+  assert.ok(attempt.stage === 'open_browser' || attempt.stage === 'enter_token')
   const consent = new URL(attempt.url)
   assert.equal(consent.origin, 'https://testnet.bybit.com')
   assert.equal(consent.searchParams.get('code_challenge_method'), 'S256')
@@ -173,6 +174,8 @@ let detachAfterKeyRead = false
 let ipResponse: unknown = ['*']
 let keyPermissions: Record<string, unknown> = { ContractTrade: ['Order', 'Position'], Wallet: ['AccountTransfer'] }
 let availableBalance = '0'
+let bearer = 'Bearer managed-access-fixture'
+let accountLookupDenied = false
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input))
   if (url.origin === 'https://api-testnet.bybit.com') {
@@ -206,10 +209,12 @@ globalThis.fetch = async (input, init) => {
     assert.ok(body.get('code_verifier'))
     return envelope({ access_token: 'managed-access-fixture' })
   }
-  assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer managed-access-fixture')
+  assert.equal(new Headers(init?.headers).get('authorization'), bearer)
+  assert.equal(init?.method, 'GET')
   assert.equal(url.pathname, '/oauth/v1/resource/restrict/ai_accounts')
   if (!url.search) {
-    return envelope({ accounts: [{ sub_member_id: '42', nickname: 'Existing account' }] })
+    if (accountLookupDenied) return Response.json({ retCode: 33004, retMsg: bearer })
+    return envelope({ accounts: [{ sub_member_id: '42', nickname: bearer, api_secret: 'discarded-fixture' }] })
   }
   assert.equal(url.searchParams.get('sub_member_id'), '42')
   assert.equal(url.searchParams.has('is_create'), false)
@@ -229,13 +234,15 @@ try {
   assert.equal(retry.attempt, attempt.attempt)
   assert.equal((await panel('', { action: 'begin' })).status, 409)
   assert.equal((await panel('?attempt=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).status, 404)
-  const browser = await waitFor(attempt.attempt, 'open_browser')
+  const browser = await waitFor(attempt.attempt, 'enter_token')
   assert.equal(await callback(browser, 'wrong-state'), 403)
   assert.equal(records.size, 0)
   assert.equal(await callback(browser, null), 200)
   const picking = await waitFor(attempt.attempt, 'select_account')
   assert.equal(picking.stage, 'select_account')
-  assert.deepEqual(picking.accounts, [{ id: '42', label: 'Existing account · 42' }])
+  assert.deepEqual(picking.accounts, [{ id: '42', label: 'UID 42' }])
+  const tooLate = { action: 'submit_token', attempt: attempt.attempt, token: 'unused-fixture' }
+  assert.equal((await panel('', tooLate, undefined, true, true)).status, 422)
   assert.equal((await panel('', { action: 'select', attempt: attempt.attempt, id: '43' })).status, 422)
   assert.equal(records.size, 0)
   const choose = { action: 'select', attempt: attempt.attempt, id: '42' }
@@ -251,6 +258,62 @@ try {
     '/oauth/v1/resource/restrict/ai_accounts?sub_member_id=42',
   ])
   assert.equal(readFileSync(source, 'utf8'), legacy)
+
+  const start = { action: 'begin', requestId: '2eddbd90-b214-4f75-897c-b3d8f12543ae' }
+  const manual = (await (await panel('', start, undefined, true, true)).json()) as BybitAuthorizationAttempt
+  const waiting = await waitFor(manual.attempt, 'enter_token')
+  const token = 'manual-access-fixture'
+  const submit = { action: 'submit_token', attempt: manual.attempt, token }
+  for (const badOrigin of ['https://foreign.invalid', 'null']) {
+    assert.equal((await panel('', submit, badOrigin, true, true)).status, 403)
+  }
+  assert.equal((await panel('', submit, undefined, false, true)).status, 403)
+  assert.equal((await panel('', submit)).status, 403)
+  assert.equal((await panel('?extra=1', submit, undefined, true, true)).status, 403)
+  for (const invalid of ['bad\ntoken', 'x'.repeat(4097), 'x'.repeat(8500)]) {
+    assert.equal((await panel('', { ...submit, token: invalid }, undefined, true, true)).status, 422)
+  }
+  assert.equal((await panel('', { ...submit, attempt: 'a'.repeat(32) }, undefined, true, true)).status, 404)
+  assert.equal(outbound.length, 3)
+  bearer = 'Bearer ' + token
+  const accepted = await panel('', submit, undefined, true, true)
+  assert.equal(accepted.status, 200)
+  assert.equal(accepted.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await accepted.json(), { attempt: manual.attempt, stage: 'authorizing' })
+  assert.equal((await panel('', submit, undefined, true, true)).status, 422)
+  await assert.rejects(callback(waiting, null), /ECONNREFUSED/u)
+  assert.deepEqual(await waitFor(manual.attempt, 'select_account'), {
+    attempt: manual.attempt,
+    stage: 'select_account',
+    accounts: [{ id: '42', label: 'UID 42' }],
+  })
+  assert.equal(records.size, 1)
+  await panel('', { action: 'select', attempt: manual.attempt, id: '42' })
+  await waitFor(manual.attempt, 'authorized')
+  assert.deepEqual(outbound.slice(3), [
+    '/oauth/v1/resource/restrict/ai_accounts',
+    '/oauth/v1/resource/restrict/ai_accounts?sub_member_id=42',
+  ])
+  assert.deepEqual(records.get(oauthKey), {
+    kind: 'grant',
+    payload: {
+      version: 1,
+      env: 'testnet',
+      uid: '42',
+      apiKey: 'oauth-pair-fixture-key',
+      apiSecret: 'oauth-pair-fixture-secret',
+    },
+  })
+  assert.equal(readFileSync(source, 'utf8'), legacy)
+
+  const savedBeforeFailure = records.get(oauthKey)
+  accountLookupDenied = true
+  const denied = (await (await panel('', { action: 'begin' })).json()) as BybitAuthorizationAttempt
+  await waitFor(denied.attempt, 'enter_token')
+  assert.equal((await panel('', { ...submit, attempt: denied.attempt }, undefined, true, true)).status, 200)
+  assert.deepEqual(await waitFor(denied.attempt, 'failed'), { attempt: denied.attempt, stage: 'failed' })
+  assert.equal(records.get(oauthKey), savedBeforeFailure)
+  accountLookupDenied = false
 
   const permissions = routes.get('/api/bybit-quant/settings')
   assert.ok(permissions)
@@ -296,9 +359,10 @@ try {
   assert.equal(signedChecks, 6)
 
   const interrupted = (await (await panel('', { action: 'begin' })).json()) as BybitAuthorizationAttempt
-  const oldLink = await waitFor(interrupted.attempt, 'open_browser')
+  const oldLink = await waitFor(interrupted.attempt, 'enter_token')
   await panel('', { action: 'cancel', attempt: interrupted.attempt })
   await waitFor(interrupted.attempt, 'cancelled')
+  assert.equal((await panel('', { ...submit, attempt: interrupted.attempt }, undefined, true, true)).status, 422)
   await assert.rejects(callback(oldLink, null), /ECONNREFUSED/u)
   const saved = records.get(oauthKey)
   await unmount()
@@ -308,7 +372,7 @@ try {
   assert.equal(records.get(oauthKey), saved)
   assert.deepEqual(await (await panel()).json(), { connected: true, accountId: '42' })
   console.log(
-    'ok managed Bybit OAuth: checked callback, explicit account choice, host signing, cancellation and reload',
+    'ok managed Bybit OAuth: callback, local token, explicit account choice, host signing, cancellation and reload',
   )
 } finally {
   await unmount()

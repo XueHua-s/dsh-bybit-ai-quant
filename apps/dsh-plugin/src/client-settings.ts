@@ -145,6 +145,7 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
         h('h3', null, t('settingsConnection')),
         environment === 'testnet' || environment === 'live'
           ? h(OAuthSettings, {
+              key: environment,
               env: environment,
               t,
               onAuthorized: () => {

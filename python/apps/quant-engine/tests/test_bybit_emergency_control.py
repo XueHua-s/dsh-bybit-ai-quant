@@ -200,7 +200,7 @@ def test_stop_drains_the_original_order_and_stays_frozen_across_restart(tmp_path
         ]
         assert db.execute("SELECT COUNT(*) FROM emergency_events WHERE state = 'cancel_open'").fetchone() == (1,)
     with _process(path) as replacement:
-        row = _until(replacement, _drained)[-1]
+        row = _until(replacement, _drained, timeout=_COLD_START_TIMEOUT_SECONDS)[-1]
         assert row["protected"]
         _terminate(replacement)
     recorded_revision = _state(_control(path, "status"), "stop")

@@ -29,7 +29,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from test_bybit_operator_exit import _SEED, _approval, _ExitStrategy, _ExitTransport, _has
 from test_bybit_operator_order import _INSTRUMENT_ID, _create_stream, _instrument
-from test_bybit_owner_process import _database, _native, _process, _until
+from test_bybit_owner_process import _COLD_START_TIMEOUT_SECONDS, _database, _native, _process, _until
 
 
 def _venue_file(database: Path | str) -> Path:
@@ -250,7 +250,9 @@ def test_native_conditional_exit_waits_for_trigger_and_enforces_limit(
         script=__file__,
         action_flag="--approved-exit-fd",
     ) as owner:
-        waiting = _until(owner, lambda row: _has(row, "command_state", "accepted"))[-1]
+        waiting = _until(
+            owner, lambda row: _has(row, "command_state", "accepted"), timeout=_COLD_START_TIMEOUT_SECONDS
+        )[-1]
         assert waiting["protected"]
         assert _venue_status(venue) == "Untriggered"
         venue.with_suffix(".trigger").write_text(bid)
@@ -276,7 +278,11 @@ def test_conditional_replay_and_separate_cancellation_keep_original_identity(
     with _process(
         database, "--native-symbol", "BTCUSDT", order=_conditional(), script=__file__, action_flag="--approved-exit-fd"
     ) as owner:
-        ready = _until(owner, lambda row: _has(row, "command_state", "accepted"))[-1]
+        ready = _until(
+            owner,
+            lambda row: _has(row, "command_state", "accepted"),
+            timeout=_COLD_START_TIMEOUT_SECONDS,
+        )[-1]
         accepted = ready["operator_exit"]
         assert isinstance(accepted, dict)
         owner.send_signal(signal.SIGTERM)
@@ -284,7 +290,7 @@ def test_conditional_replay_and_separate_cancellation_keep_original_identity(
     with _process(
         database, "--native-symbol", "BTCUSDT", order=_conditional(), script=__file__, action_flag="--approved-exit-fd"
     ) as owner:
-        replay = _until(owner, lambda row: _has(row, "outcome", "existing"))[-1]
+        replay = _until(owner, lambda row: _has(row, "outcome", "existing"), timeout=_COLD_START_TIMEOUT_SECONDS)[-1]
         assert _has(replay, "client_order_id", accepted["client_order_id"])
         assert _has(replay, "command_state", "accepted") and replay["protected"]
         owner.send_signal(signal.SIGTERM)
@@ -307,6 +313,7 @@ def test_conditional_replay_and_separate_cancellation_keep_original_identity(
             lambda row: (
                 isinstance(receipt := row.get("operator_cancel"), dict) and receipt.get("command_state") == "cancelled"
             ),
+            timeout=_COLD_START_TIMEOUT_SECONDS,
         )[-1]
         receipt = cancelled["operator_cancel"]
         assert isinstance(receipt, dict)
@@ -340,7 +347,7 @@ def test_conditional_exit_refuses_invalid_trigger_and_bounds_price_risk(
         script=__file__,
         action_flag="--approved-exit-fd",
     ) as owner:
-        ready = _until(owner, lambda row: _has(row, "outcome", outcome))[-1]
+        ready = _until(owner, lambda row: _has(row, "outcome", outcome), timeout=_COLD_START_TIMEOUT_SECONDS)[-1]
         receipt = ready["operator_exit"]
         assert isinstance(receipt, dict) and reason in receipt["reasons"]
         assert ready["protected"] and not database.with_suffix(".conditional.json").exists()

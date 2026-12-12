@@ -287,7 +287,7 @@ def test_live_owner_evidence_fences_grants_across_private_event_and_restart(tmp_
     journal = MainnetAuthorization(sessionmaker(engine), _SESSION, _ACCOUNT, limits)
     try:
         with _owner(database) as process:
-            _until(process, _complete)
+            _until(process, _complete, timeout=_COLD_START_TIMEOUT_SECONDS)
             preview = journal.prepare("first-fixture", 30)
             _until(
                 process,
@@ -314,7 +314,11 @@ def test_live_owner_evidence_fences_grants_across_private_event_and_restart(tmp_
         (tmp_path / _EVENT).unlink()
         (tmp_path / _DISCONNECT).unlink()
         with _owner(database) as restarted:
-            _until(restarted, lambda row: int(str(row["generation"])) > 2 and _complete(row))
+            _until(
+                restarted,
+                lambda row: int(str(row["generation"])) > 2 and _complete(row),
+                timeout=_COLD_START_TIMEOUT_SECONDS,
+            )
             assert (
                 journal.confirm("second-fixture", fresh.digest, approved_once_ref="new-synthetic-approval") == retired
             )

@@ -1,0 +1,39 @@
+# DSH 1.8.4 量化面板滚动验收
+
+2026-12-13，新加坡时间。基线 `dee5b4f`。本次验收范围是 [量化面板滚动](../features/DESIGN_DSH_PANEL_SCROLL_2026-12-13.md)。
+仅调整客户端、回归测试、版本、双语安装说明和 SBOM。引擎仍是 0.5.4，不涉及数据库迁移。
+
+## Build 与回归
+
+| 命令 | 退出码 | 观察 |
+| --- | --- | --- |
+| `cd apps/dsh-plugin && node test/render.ts` | 1 → 0 | 新增断言在旧客户端提示缺少主槽滚动区。修复并重建后中英文渲染通过 |
+| `pnpm run build`，在插件目录运行 `node test/client.ts` | 0 | 主槽和侧栏注册成功 |
+| `pnpm run verify && pnpm run typecheck:tests && git diff --check` | 0 | 工作区构建、格式、类型、模拟测试、SDK、工具和归档检查通过 |
+| `pnpm exec nx show projects --json`、`pnpm exec nx graph --file="$W/graph.json" --view=projects`、`pnpm exec nx run-many -t build,typecheck --graph="$W/tasks.json"` | 0 | 9 个项目、9 条内部依赖、16 项任务、11 条任务依赖 |
+| `pnpm run sbom`、`pnpm exec nx run quant-data:sbom --skip-nx-cache` | 0 | TS 清单更新插件版本，Python 清单重建后相同 |
+| `pnpm run security:deps`、`pnpm run security:secrets`、`git diff \| gitleaks stdin --redact=100 --no-banner --ignore-gitleaks-allow` | 0 | 未报告泄密或扫描范围内的已知漏洞 |
+| `UV_OFFLINE=1 node scripts/ci-artifacts.ts --output "$CANDIDATE/artifacts"`、`shasum -a 256 --check SHA256SUMS`、`zip -q -X`、`unzip -qt` | 0 | 本地候选包含 10 个载荷、清单和校验文件。清单记录构建时工作树有未提交更改 |
+| `pnpm --dir apps/dsh-plugin run bundle:check --archive "$DSH_BUNDLE_ARCHIVE"`、`pnpm --dir apps/dsh-plugin run bundle:lifecycle` | 0 | DSH 0.3.0-rc.1 临时 Profile 完成安装、升级、回退和卸载。保留合成 OAuth 和状态，交易所请求 0 次 |
+
+## 界面验收
+
+在临时回环服务中用 React 装入实际构建的客户端、DSH 主槽布局和主题样式，行情与设置来自模拟数据。
+用 `tar xOf "$DSH_BUNDLE_ARCHIVE" package/dist/client.js | cmp - "$W/current.js"` 对照浏览器验证的文件，退出 0。
+
+- 1184 × 600 下，旧版末行底部位于 1774 px，主槽为 visible。新版 Page Down 将面板从 0 移到 580 px，End 后末行底部在 525 px。展开设置后滚动范围从 1247 增至 1646 px，滚轮向上移动一屏，外层位置始终为 0。
+- 1280 × 720 中文浅色窗口拖动滑块移动 922 px，刷新后仍保持位置。390 × 620 英文深色窗口末行可见，主区域无水平溢出。首次用截图裁切检查滑块时视口尺寸发生变化，拖动选中了文字。改用完整窗口复测，滑块清晰可见，拖动令位置从 0 到 1122 px，Home 返回 0。1350 × 2550 无溢出时纵向范围为 0。
+- 关闭临时服务并恢复浏览器尺寸。在实际 macOS DSH 里确认插件 1.8.4 已启用，新区域可见，右侧有滑块，滚动后可展开设置。桌面端曾短暂显示公开行情不可用，随后自行恢复。
+
+## Release 与交接
+
+本地插件 SHA-256 为 `307578930815e3fe90ab16fdfe1712e76e0a29ac353fd3d00c56ef7938cb92cc`，
+完整 ZIP 为 `9b8377db9cac2ff592294c94ef4a06906d2d4026f8018b9fb19d2ac1269b4327`。
+在独立 Profile 先后用 `dsh plugin --profile sdk add` 安装实际 1.8.3 和 1.8.4，均退出 0。
+正常退出桌面程序，保留用户私有备份及已验证的旧包。执行官方 `dsh plugin --profile desktop add "$DSH_BUNDLE_ARCHIVE"` 退出 0。
+本机校验脚本比对 11 个用户状态文件、其余插件来源和受管理配置，重启前后均退出 0。
+用 `diff -qr` 和 `cmp` 核对 dist、清单和补丁，退出 0。
+桌面 Profile 的 `dsh plugin --profile desktop peers check` 退出 1，提示其他包的 peer 依赖，输出不含本插件，锁文件差异只有本插件。未改其他包。
+需要回退时按 [升级和回退手册](../../docs/runbooks/dsh-bundle-upgrade.md) 使用保留的 1.8.3 归档。
+
+主网授权和交易不属于滚动验收。真实账户连接未通过，不把公开行情、已配置标记或模拟测试作为连接或可交易的证明。

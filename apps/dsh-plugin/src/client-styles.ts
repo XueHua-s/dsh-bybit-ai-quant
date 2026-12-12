@@ -1,4 +1,10 @@
 export const CSS = `
+.bq-viewport { flex: 1 1 auto; min-height: 0; min-width: 0; height: 100%; overflow-y: auto; scrollbar-gutter: stable; }
+.bq-viewport:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, Highlight); outline-offset: -2px; }
+.bq-viewport::-webkit-scrollbar { width: 10px; }
+.bq-viewport::-webkit-scrollbar-thumb { background: var(--dsw-alias-label-tertiary, #808080);
+  border: 2px solid transparent; background-clip: padding-box; border-radius: 10px; }
+.bq-viewport::-webkit-scrollbar-thumb:hover { background-color: var(--dsw-alias-label-secondary, #666); }
 .bq-root { box-sizing: border-box; padding: calc(var(--dsh-frame-top-clearance, 16px) + 12px) 28px 64px;
   width: 100%; min-width: 0; max-width: 1180px; margin: 0 auto; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .bq-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }

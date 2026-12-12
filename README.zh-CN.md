@@ -1,6 +1,6 @@
 # Bybit AI Quant
 
-**Bundle 1.8.3** 下载 CI 构建产物并解压 ZIP，在 DeepSeek Harness 的「插件」中选择 `.tgz` 安装并启用。打开「Bybit → 设置 → 使用 Bybit OAuth 连接」并选择子账户。新安装默认使用 Testnet。桌面连接由 DSH 凭证管理器保管授权。单独运行终端命令或原生账户进程时，新凭证使用 AES-256-GCM 加密。macOS 通过系统钥匙串保管主密钥，无桌面环境由部署者挂载独立的受保护密钥文件。旧文件仍可读取，需要加密时可运行对应的 `protect` 命令。[凭证保护、备份与回滚](docs/runbooks/credential-storage.md) · [下载与校验安装包](#安装-bundle) · [此前 1.7.8 验收](sdd/reports/ACCEPTANCE_1_7_8_2026-12-04.md) · [此前 1.7.7 验收](sdd/reports/ACCEPTANCE_1_7_7_2026-12-04.md) · [此前 1.7.6 验收](sdd/reports/ACCEPTANCE_1_7_6_2026-12-03.md)
+**Bundle 1.8.4** 下载 CI 构建产物并解压 ZIP，在 DeepSeek Harness 的「插件」中选择 `.tgz` 安装并启用。打开「Bybit → 设置 → 使用 Bybit OAuth 连接」并选择子账户。新安装默认使用 Testnet。桌面连接由 DSH 凭证管理器保管授权。单独运行终端命令或原生账户进程时，新凭证使用 AES-256-GCM 加密。macOS 通过系统钥匙串保管主密钥，无桌面环境由部署者挂载独立的受保护密钥文件。旧文件仍可读取，需要加密时可运行对应的 `protect` 命令。[凭证保护、备份与回滚](docs/runbooks/credential-storage.md) · [下载与校验安装包](#安装-bundle) · [此前 1.7.8 验收](sdd/reports/ACCEPTANCE_1_7_8_2026-12-04.md) · [此前 1.7.7 验收](sdd/reports/ACCEPTANCE_1_7_7_2026-12-04.md) · [此前 1.7.6 验收](sdd/reports/ACCEPTANCE_1_7_6_2026-12-03.md)
 
 Demo 面板连接自己的账户进程。打开「Bybit → 风控管理」，可以查看当前账户已对账的风险敞口和风险事件。选择「内部模拟盘」可以查看独立的模拟账本。Demo 交易面板提供最近成交，以及按时间查询订单和成交历史的入口。窄屏可以在表格内左右滑动，或用 Tab 聚焦表格后按方向键查看其余列。Demo 应急停止需要单独的控制连接和 DSH 本次审批。操作后可查看还有多少笔托管订单待撤。[安装包使用说明](apps/dsh-plugin/README.zh-CN.md) · [Demo 连接和操作方式](docs/runbooks/demo-reconciliation-owner.md)
 
@@ -78,7 +78,7 @@ sha256sum --check SHA256SUMS
 shasum -a 256 --check SHA256SUMS
 ```
 
-在 **插件 → 安装 Bundle** 选择通过校验的 `bybit-quant-dsh-plugin-1.8.3.tgz`。使用随包的 wheel 和带哈希的第三方依赖清单安装基础原生引擎。产物清单记录 PR head、构建所用提交、安装包版本、文件大小和 SHA-256。[安装原生引擎](#安装已构建的原生引擎)
+在 **插件 → 安装 Bundle** 选择通过校验的 `bybit-quant-dsh-plugin-1.8.4.tgz`。使用随包的 wheel 和带哈希的第三方依赖清单安装基础原生引擎。产物清单记录 PR head、构建所用提交、安装包版本、文件大小和 SHA-256。[安装原生引擎](#安装已构建的原生引擎)
 
 没有成功且未过期的产物时，可从源码构建。PATH 需有 Node/pnpm/uv、`tar`、`unzip` 和 `gitleaks`。以下命令在源码树外的新目录生成同一组产物，包含全新源码构建与解包扫描：
 
@@ -347,7 +347,7 @@ uv run --project python --locked quant-engine --database "$ENGINE_DB" \
 
 ## 安装已构建的原生引擎
 
-Bundle 1.8.3 配套的引擎 0.5.4 需要 quant-execution 0.1.1 或更新版本。旧的 0.1.0 包可能缺少启动时导入的代理模块。升级时请在新环境安装同一份下载中的全部六个 wheel，并保留原环境以便回退。只安装 wheel 时，可以[直接运行主网启动器](docs/runbooks/mainnet-reconciliation-owner.md#run-from-the-verified-download)，无需 pnpm 或源码。
+Bundle 1.8.4 配套的引擎 0.5.4 需要 quant-execution 0.1.1 或更新版本。旧的 0.1.0 包可能缺少启动时导入的代理模块。升级时请在新环境安装同一份下载中的全部六个 wheel，并保留原环境以便回退。只安装 wheel 时，可以[直接运行主网启动器](docs/runbooks/mainnet-reconciliation-owner.md#run-from-the-verified-download)，无需 pnpm 或源码。
 
 在 Apple Silicon 上以 CPython 3.12 安装原生引擎时，上游 NautilusTrader 1.231.0 提供的预编译 wheel 适用于 macOS 26 及以上版本。macOS 15 实测会转为源码编译，并因源码包缺少 Cargo 工作区成员而失败。[发布的 wheel 元数据](https://pypi.org/pypi/nautilus-trader/1.231.0/json) · [macOS 15 安装记录](https://github.com/XueHua-s/dsh_bybit_plugin/actions/runs/47008041899/job/143918325378)
 

@@ -95,7 +95,7 @@ window.__ModuleLoader__.load({
         if (next !== '' && next !== symbol) setSymbol(next)
       }, [draft, symbol])
 
-      return h(
+      const content = h(
         'div',
         { className: 'bq-root' },
         h('style', { dangerouslySetInnerHTML: { __html: CSS } }),
@@ -426,6 +426,8 @@ window.__ModuleLoader__.load({
             ),
           ),
       )
+      // DSH clips the center column. Keep the scroll region at the slot edge even on wide screens.
+      return h('div', { className: 'bq-viewport', role: 'region', 'aria-label': t('title'), tabIndex: 0 }, content)
     }
 
     function PanelIcon({ size }: { size?: number }) {

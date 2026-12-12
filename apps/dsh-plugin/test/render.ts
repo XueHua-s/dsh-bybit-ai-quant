@@ -145,6 +145,10 @@ for (const language of [dictionaries.en, dictionaries.zh]) {
       translate,
     )
     assert.ok(html.includes(`${translate('tradingEnvironment')} · ${translate('envTestnet')}`))
+    const viewport = /^<div class="bq-viewport"[^>]*>/u.exec(html)?.[0]
+    assert.ok(viewport, 'the main slot needs its own scroll region outside the centered content')
+    assert.ok(viewport.includes('role="region"') && viewport.includes('tabindex="0"'))
+    assert.ok(viewport.includes(`aria-label="${translate('title')}"`))
     const row = /<p class="bq-market-source"[^>]*>[\s\S]*?<\/p>/u.exec(html)?.[0]
     assert.ok(row, 'normal built Client includes a visible source row')
     assert.ok(row.includes(translate(label)), 'normal built Client displays chart source independently of Profile')
@@ -267,6 +271,9 @@ const unconfiguredDemo = render({
 assert.ok(unconfiguredDemo.includes('exchangeBookTitle') && unconfiguredDemo.includes('exchangeBookDisabled'))
 assert.ok(!unconfiguredDemo.includes('exchangeTotalEquity'), 'unconfigured Demo does not invent balances or fills')
 assert.ok(populated.includes('bq-root'), 'panel root is missing')
+const viewportStyles = /\.bq-viewport\s*\{([^}]+)\}/u.exec(populated)?.[1] ?? ''
+assert.match(viewportStyles, /min-height:\s*0;/u, 'the flex item must fit the DSH main slot')
+assert.match(viewportStyles, /overflow-y:\s*auto;/u, 'long panels must scroll without relying on the host')
 assert.ok(populated.includes('64,321'), 'last price is not rendered')
 assert.ok(populated.includes('bq-up') || populated.includes('bq-down'), 'change tone class is missing')
 assert.ok(populated.includes('<svg'), 'chart is not rendered')

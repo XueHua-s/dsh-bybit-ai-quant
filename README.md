@@ -1,6 +1,6 @@
 # Bybit AI Quant
 
-**Bundle 1.8.3.** Download the CI artifact, extract the ZIP and select the `.tgz` in DeepSeek Harness **Plugins**. Enable the Bundle. Open **Bybit → Settings → Connect with Bybit OAuth** and select your subaccount. New installations use Testnet. The desktop connection uses DSH's credential manager. For standalone use, the terminal commands and native owner encrypt new credentials with AES-256-GCM. macOS stores the master key in Keychain. On a headless host, the operator supplies a separate protected key file. Existing files remain readable and can be encrypted with the appropriate `protect` command. [Credential protection, backup and rollback](docs/runbooks/credential-storage.md) · [Download and verify the Bundle](#install-the-bundle) · [Previous 1.7.8 acceptance](sdd/reports/ACCEPTANCE_1_7_8_2026-12-04.md) · [Previous 1.7.7 acceptance](sdd/reports/ACCEPTANCE_1_7_7_2026-12-04.md) · [Previous 1.7.6 acceptance](sdd/reports/ACCEPTANCE_1_7_6_2026-12-03.md)
+**Bundle 1.8.4.** Download the CI artifact, extract the ZIP and select the `.tgz` in DeepSeek Harness **Plugins**. Enable the Bundle. Open **Bybit → Settings → Connect with Bybit OAuth** and select your subaccount. New installations use Testnet. The desktop connection uses DSH's credential manager. For standalone use, the terminal commands and native owner encrypt new credentials with AES-256-GCM. macOS stores the master key in Keychain. On a headless host, the operator supplies a separate protected key file. Existing files remain readable and can be encrypted with the appropriate `protect` command. [Credential protection, backup and rollback](docs/runbooks/credential-storage.md) · [Download and verify the Bundle](#install-the-bundle) · [Previous 1.7.8 acceptance](sdd/reports/ACCEPTANCE_1_7_8_2026-12-04.md) · [Previous 1.7.7 acceptance](sdd/reports/ACCEPTANCE_1_7_7_2026-12-04.md) · [Previous 1.7.6 acceptance](sdd/reports/ACCEPTANCE_1_7_6_2026-12-03.md)
 
 The Demo dashboard connects to its own account owner. Open **Bybit → Risk management** to see the selected account’s reconciled exposure and risk events. Choose **Internal paper** to inspect the simulated ledger. The Demo trading panel shows recent fills and lets you query order or execution history. On small screens, swipe within a table or focus it with Tab and use the arrow keys to see the remaining columns. A Demo emergency stop needs a separate control connection and one-time DSH approval. Its status shows how many managed orders still await cancellation. [Installed Bundle guide](apps/dsh-plugin/README.md) · [Demo connections and controls](docs/runbooks/demo-reconciliation-owner.md)
 
@@ -44,7 +44,7 @@ sha256sum --check SHA256SUMS
 shasum -a 256 --check SHA256SUMS
 ```
 
-Use **Plugins → Install Bundle** with the verified `bybit-quant-dsh-plugin-1.8.3.tgz`. Install the base native engine using the packaged wheels and hash-pinned third-party requirements. The artifact manifest records the PR head, build checkout, package versions, file sizes and SHA-256 values. [Native engine installation](#offline-native-execution-and-verification-limits)
+Use **Plugins → Install Bundle** with the verified `bybit-quant-dsh-plugin-1.8.4.tgz`. Install the base native engine using the packaged wheels and hash-pinned third-party requirements. The artifact manifest records the PR head, build checkout, package versions, file sizes and SHA-256 values. [Native engine installation](#offline-native-execution-and-verification-limits)
 
 If no successful, unexpired artifact is available, build from source. Node/pnpm/uv, `tar`, `unzip` and `gitleaks` must be on PATH. The following makes the same finite download set in a new directory outside the checkout, including a fresh source build and archive scan:
 
@@ -414,7 +414,7 @@ forecast outcomes. [Run a frozen model on paper](docs/runbooks/strategy-research
 
 ## Offline native execution and verification limits
 
-Engine 0.5.4 for Bundle 1.8.3 requires quant-execution 0.1.1 or later. Older 0.1.0 wheels may lack the proxy module imported at startup. Install all six wheels from one download into a new environment and retain the old environment for rollback. [Run the Mainnet launcher from the download](docs/runbooks/mainnet-reconciliation-owner.md#run-from-the-verified-download) without pnpm or a source checkout.
+Engine 0.5.4 for Bundle 1.8.4 requires quant-execution 0.1.1 or later. Older 0.1.0 wheels may lack the proxy module imported at startup. Install all six wheels from one download into a new environment and retain the old environment for rollback. [Run the Mainnet launcher from the download](docs/runbooks/mainnet-reconciliation-owner.md#run-from-the-verified-download) without pnpm or a source checkout.
 
 `uv run --project python --locked pytest python/packages/quant-execution/tests -q` runs NautilusTrader 1.231.0 `BacktestEngine` fixtures, including market fills, resting cancellation and partial fill then cancellation. The offline simulation API uses the explicit `backtest` environment. The continuous native paper service and the operator-authorized Testnet worker each have separate entry points.
 

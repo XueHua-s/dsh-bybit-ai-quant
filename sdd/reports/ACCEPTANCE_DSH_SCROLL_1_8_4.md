@@ -37,3 +37,10 @@
 需要回退时按 [升级和回退手册](../../docs/runbooks/dsh-bundle-upgrade.md) 使用保留的 1.8.3 归档。
 
 主网授权和交易不属于滚动验收。真实账户连接未通过，不把公开行情、已配置标记或模拟测试作为连接或可交易的证明。
+
+## 推送前检查的偏差与修复范围
+
+- 本地 `git push origin HEAD:refs/heads/codex/bybit-ai-quant-sdd` 首轮退出 1，1,244 通过、87 跳过、1 失败。模拟模型封存的故障注入场景期望两次观察，临时 SQLite 记录在启动约 15.56 秒后进入保护，观察数为 0。原因仅记录为 `research_trial_failed`，无法确定是否启动超时。用 `uv run --project python --locked --offline pytest -q` 单跑该节点退出 0。一次 SSH 连接提前关闭，退出 128，复核远端分支未变。
+- 第二轮完整推送检查退出 1，1,244 通过、87 跳过、1 失败。上述模拟模型记录了两次观察并按预期进入保护。此次失败在 `test_bybit_operator_exit.py` 的名义额拒绝场景，新进程未在默认 8 秒内返回预期结果。对三个拒绝参数单独执行 `uv run --project python --locked --offline pytest --tb=short -q --durations=3 --disable-warnings python/apps/quant-engine/tests/test_bybit_operator_exit.py::test_operator_exit_rejects_changed_position_or_notional` 返回 0，耗时 5.41 至 6.70 秒。单跑不足以证明全套稳定。
+- 同文件中首次启动及重启后的结果均使用现有的 20 秒冷启动等待，唯独拒绝场景沿用运行中进程的 8 秒默认值。该断言要验证仓位不符与名义额超限时拒绝退出。仅将该测试首次读状态改用同一冷启动常量。保留拒绝原因、保护状态、空应急事件表和 8 秒退出检查。无生产超时、策略、引擎或已安装归档变更。验证要求为三个拒绝场景及完整推送检查均通过。
+- 修正后再次执行上述三个拒绝场景，退出 0，3 项通过，用时 14.91 秒。对该单文件执行 Ruff 检查、格式检查及 git diff --check，均退出 0。完整推送检查由 Git 钩子执行。

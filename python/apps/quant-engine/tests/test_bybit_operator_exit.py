@@ -238,7 +238,7 @@ def test_operator_exit_rejects_changed_position_or_notional(
         script=__file__,
         action_flag="--approved-exit-fd",
     ) as worker:
-        row = _until(worker, lambda row: _has(row, "outcome", outcome))[-1]
+        row = _until(worker, lambda row: _has(row, "outcome", outcome), timeout=_COLD_START_TIMEOUT_SECONDS)[-1]
         assert row["protected"]
         worker.send_signal(signal.SIGTERM)
         _, errors = worker.communicate(timeout=8)

@@ -155,11 +155,16 @@ class _PerformanceTransport(_StrategyTransport):
 
 
 def _poll(
-    client: httpx.Client, start: int, headers: dict[str, str], matches: Callable[[dict[str, object]], bool]
+    client: httpx.Client,
+    start: int,
+    headers: dict[str, str],
+    matches: Callable[[dict[str, object]], bool],
+    *,
+    uncovered_tail_ms: int = 0,
 ) -> dict[str, object]:
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
-        end = time.time_ns() // 1_000_000
+        end = time.time_ns() // 1_000_000 + uncovered_tail_ms
         response = client.get(_PATH, params={"symbol": _SYMBOL, "start_ms": start, "end_ms": end}, headers=headers)
         assert response.status_code == 200, response.text
         result = response.json()
@@ -246,7 +251,11 @@ def test_native_position_cash_mark_funding_and_restore(
                 ]
                 time.sleep(0.2)  # Keep an open signed mark across at least the next two reconciliations.
                 marker.touch()
-                reported = _poll(client, start, read_headers, lambda data: bool(data["closed_positions"]))
+                # A reconciliation can cover the request timestamp before the server reads it.
+                # Extend beyond the 3 s HTTP timeout to exercise a single uncovered tail.
+                reported = _poll(
+                    client, start, read_headers, lambda data: bool(data["closed_positions"]), uncovered_tail_ms=5_000
+                )
                 assert reported["gap_count"] == 1 and not reported["read_limit_reached"]
                 assert (
                     reported["unattributed_closures"],

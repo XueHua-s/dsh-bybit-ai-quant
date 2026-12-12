@@ -46,3 +46,5 @@
 - 修正后再次执行上述三个拒绝场景，退出 0，3 项通过，用时 14.91 秒。对该单文件执行 Ruff 检查、格式检查及 git diff --check，均退出 0。完整推送检查由 Git 钩子执行。
 - 第三轮推送检查退出 1，1,234 通过、87 跳过，前两轮所涉用例均通过。其他 10 个模拟用例超时于新进程首次状态读取，涉及条件退出、紧急停止后重启、模拟主网观察进程，另有一次归档命令运行超过 20 秒。以该轮 11 个失败节点为参数执行 `uv run --project python --locked --offline pytest --tb=short --disable-warnings -q --durations=3` 退出 0，11 通过，耗时 86.74 秒。继续将受影响测试在创建进程后的首次读取统一为同一个冷启动时限，保留运行中等待、退出时限、所有业务断言及归档命令的原限时，不改线上进程或测试筛选。
 - 冷启动等待调整后按原节点重跑，11 通过，退出 0，用时 83.07 秒。3 个文件的 Ruff 检查、格式检查和 git diff --check 均退出 0。
+- 第四轮推送检查退出 1，1,244 通过、87 跳过，只有 SQLite 策略表现模拟用例在 `gap_count == 1` 处读到 0。单独重跑退出 0。该用例在发请求前取当前毫秒作为末端，服务处理请求时的对账窗口可能已覆盖这一刻。`attribute_positions` 仅在对账覆盖不足时计入尾部缺口。测试明确要求一个缺口，应让查到平仓的请求覆盖一段尚未对账的尾部。仅在这个模拟读取中将末端延伸至 HTTP 超时之后，保留缺口数、费用、仓位、恢复和所有其他断言。生产查询时间范围不变。
+- 修改后运行 uv run --project python --locked --offline pytest --tb=short -q --disable-warnings python/apps/quant-engine/tests/test_bybit_strategy_performance_process.py 返回 0，SQLite 通过，未配置 PostgreSQL 的用例跳过。Ruff、格式和差异检查均退出 0。

@@ -116,11 +116,17 @@ async function unmount(): Promise<void> {
   for (const dispose of disposers.splice(0).reverse()) await dispose()
 }
 
-function panel(query = '', body?: unknown, origin = 'http://127.0.0.1:8769', marked = true, canonical = false) {
+function panel(
+  query = '',
+  body?: unknown,
+  origin: string | null = 'http://127.0.0.1:8769',
+  marked = true,
+  canonical = false,
+) {
   const path = body === undefined ? BYBIT_OAUTH_PANEL_PATH : canonical ? BYBIT_CONNECT_PATH : BYBIT_OAUTH_ACTION_PATH
   const handler = routes.get(path)
   assert.ok(handler)
-  const target = `http://127.0.0.1:8769${path}${query}`
+  const target = `${origin === null ? 'http://dsh.internal' : 'http://127.0.0.1:8769'}${path}${query}`
   return handler(
     new Request(
       target,
@@ -130,7 +136,7 @@ function panel(query = '', body?: unknown, origin = 'http://127.0.0.1:8769', mar
             method: 'POST',
             body: JSON.stringify(body),
             headers: {
-              origin,
+              ...(origin === null ? { host: '127.0.0.1:8769' } : { origin }),
               'content-type': 'application/json',
               ...(marked ? { [BYBIT_OAUTH_ACTION_HEADER]: '1' } : {}),
             },
@@ -260,7 +266,7 @@ try {
   assert.equal(readFileSync(source, 'utf8'), legacy)
 
   const start = { action: 'begin', requestId: '2eddbd90-b214-4f75-897c-b3d8f12543ae' }
-  const manual = (await (await panel('', start, undefined, true, true)).json()) as BybitAuthorizationAttempt
+  const manual = (await (await panel('', start, null, true, true)).json()) as BybitAuthorizationAttempt
   const waiting = await waitFor(manual.attempt, 'enter_token')
   const token = 'manual-access-fixture'
   const submit = { action: 'submit_token', attempt: manual.attempt, token }
@@ -276,7 +282,7 @@ try {
   assert.equal((await panel('', { ...submit, attempt: 'a'.repeat(32) }, undefined, true, true)).status, 404)
   assert.equal(outbound.length, 3)
   bearer = 'Bearer ' + token
-  const accepted = await panel('', submit, undefined, true, true)
+  const accepted = await panel('', submit, null, true, true)
   assert.equal(accepted.status, 200)
   assert.equal(accepted.headers.get('cache-control'), 'no-store')
   assert.deepEqual(await accepted.json(), { attempt: manual.attempt, stage: 'authorizing' })

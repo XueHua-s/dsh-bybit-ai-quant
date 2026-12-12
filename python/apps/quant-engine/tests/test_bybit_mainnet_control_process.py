@@ -148,7 +148,7 @@ def test_mainnet_control_activation_order_revoke_and_restart(
             ) as process,
             httpx.Client(base_url=origin, timeout=3, trust_env=False) as client,
         ):
-            _until(process, _complete)
+            _until(process, _complete, timeout=_COLD_START_TIMEOUT_SECONDS)
             headers = [
                 {"Authorization": "Bearer " + fetch_capability(path, _SESSION, origin, environment="mainnet")}
                 for path in sockets
@@ -259,7 +259,7 @@ def test_mainnet_control_activation_order_revoke_and_restart(
             ) as process,
             httpx.Client(base_url=origin, timeout=3, trust_env=False) as restarted,
         ):
-            _until(process, _complete)
+            _until(process, _complete, timeout=_COLD_START_TIMEOUT_SECONDS)
             assert restarted.get(f"{_BASE}/status", headers=observe).status_code == 401
             new_control = fetch_capability(sockets[1], _SESSION, origin, environment="mainnet")
             previous_proof = restarted.post(

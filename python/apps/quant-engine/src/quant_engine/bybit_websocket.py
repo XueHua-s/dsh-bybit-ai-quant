@@ -8,6 +8,7 @@ from time import monotonic, time
 from typing import Literal
 from urllib.parse import urlsplit
 
+from quant_execution.bybit_proxy import mainnet_proxy_url
 from quant_execution.bybit_read_limits import http_cooldown_seconds
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import InvalidStatus
@@ -38,7 +39,7 @@ class BybitWebSocketRateLimited(ConnectionError):
         self.delay_seconds = delay_seconds
 
 
-class _DirectConnect(connect):
+class _NoRedirectConnect(connect):
     def process_redirect(self, exc: Exception) -> Exception:
         if isinstance(exc, InvalidStatus) and 300 <= exc.response.status_code < 400:
             return ConnectionError("bybit_websocket_redirect_denied")
@@ -62,7 +63,11 @@ def _defer(origin: str, delay: float) -> float:
 
 
 async def connect_bybit_websocket(
-    url: str, allowed_urls: Collection[str], *, mode: Literal["public", "private", "capture"]
+    url: str,
+    allowed_urls: Collection[str],
+    *,
+    mode: Literal["public", "private", "capture"],
+    proxy_url: str | None = None,
 ) -> ClientConnection:
     if url not in allowed_urls:
         raise ConnectionError("bybit_websocket_endpoint_denied")
@@ -76,9 +81,9 @@ async def connect_bybit_websocket(
     silent = logging.Logger("bybit.websocket.wire")  # noqa: LOG001 - isolate the transport logger
     silent.disabled = True
     try:
-        return await _DirectConnect(
+        return await _NoRedirectConnect(
             url,
-            proxy=None,
+            proxy=mainnet_proxy_url(proxy_url) if proxy_url is not None else None,
             open_timeout=settings.open_timeout,
             close_timeout=settings.close_timeout,
             max_size=settings.max_size,

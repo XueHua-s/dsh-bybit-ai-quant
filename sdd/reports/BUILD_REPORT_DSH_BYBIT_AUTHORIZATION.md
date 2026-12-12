@@ -6,6 +6,8 @@
 
 Bundle 1.8.3 与引擎 0.5.3 补齐了 OAuth 成功页未返回本机回调时的输入路径。DSH 本机设置接受掩码输入，Host 只在当前授权尝试内使用短期令牌。浏览器接收按 UID 标记的已有子账户列表。用户选择后，DSH 凭证服务保存该账户的 V5 签名凭证。独立主网启动器用一次性本机交接取得同一份选择并创建新的加密文件。
 
+发行复核读取了已安装的 DSH 0.2.2-rc.5 的 Desktop 转发和 Host 路由代码。Desktop 先验证渲染器再移除 Origin 与 Fetch Metadata。Host 对这种转发要求已认证的内部路由、回环 Host 和显式 POST 标记。定向测试以该请求形态覆盖输入和主网交接。
+
 | 验证命令 | 退出码与结果 |
 | --- | --- |
 | `pnpm run verify`、`pnpm run typecheck:tests`、`pnpm run openapi:check` | 0。构建、格式、类型、SDK 合约和工作区测试通过。 |
@@ -16,6 +18,36 @@ Bundle 1.8.3 与引擎 0.5.3 补齐了 OAuth 成功页未返回本机回调时�
 | `pnpm run sbom`、`pnpm exec nx run quant-data:sbom`、`pnpm run security:deps` | 0。更新两份 CycloneDX 清单。npm 和 Python 扫描范围内未发现已知漏洞，Python 跳过六个可编辑工作区包。 |
 
 实网公开时钟、品种资料和最新报价返回 HTTP 200 及 Bybit code 0。报价为 47,534.20 USDT，`BTCUSDT` 的最小数量 0.001 BTC 对应 47.53420 USDT 名义额。当前本机主网账本以只读模式检查，Alembic 为 `0035_mainnet_proposal_timing`，完整性通过，委托命令和策略请求各 0 行。主网签名 GET、保护启动及真实首笔订单仍待验收。需要通过本机 OAuth 取得经 Bybit 重新签发且未披露的 V5 签名凭证。 [主网运行手册](../../docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
+
+## 2026-12-09 桌面发行与主网验收
+
+| 验证命令或操作 | 退出码与结果 |
+| --- | --- |
+| `pnpm run verify`、`pnpm run typecheck:tests`、`pnpm run openapi:check` | 0。最终桌面转发修复通过工作区、测试类型和合约检查。`dashboard-origin.ts`、`oauth-managed.ts`、`client-settings.ts` 的定向回归重跑通过。 |
+| `pnpm exec nx show projects --json`、`pnpm exec nx graph --file=<project-graph.json> --view=projects`、`pnpm exec nx run-many -t build,typecheck --graph=<task-graph.json>` | 0。项目图含 9 个项目和 9 条实际依赖；任务图含 16 个任务和 11 条依赖。最终解析使用 Nx 的 `tasks` 顶层字段。 |
+| `pnpm --dir apps/dsh-plugin run bundle:check --archive <1.8.3 archive>`、`DSH_BUNDLE_ARCHIVE=<1.8.3 archive> pnpm --dir apps/dsh-plugin run bundle:lifecycle` | 0。归档清单、Host、Client 和补丁正确。官方 DSH 0.2.2-rc.5 Plugin Manager 在临时环境通过安装、升级、降级和卸载。合成 OAuth、配置和历史保留，交易所请求为 0。 |
+| `BYBIT_QUANT_TESTNET_HOST_PROBE=1 python/.venv/bin/python -m pytest -q --tb=short --disable-warnings`，选择器为 `test_postgresql_migrations.py` 与 `test_bybit_mainnet_{launcher,proposal_process,control_process,exit_process,conditional_exit,emergency_process}.py` | 1 → 0。第一次运行 23 项通过、22 项因 macOS 找不到 libpq 而未能初始化。使用已有的 libpq 17.12 路径和一次性回环 PostgreSQL 17 容器重跑，45 项全部通过，覆盖 SQLite、PostgreSQL、Nautilus 沙箱和已构建的 DSH Host。未连接真实交易账户。 |
+| `pnpm run security:secrets`、`pnpm run security:deps`、`git diff --check`、`gitleaks dir --redact=100 --no-banner --ignore-gitleaks-allow <expanded archive>` | 0。未发现泄密或扫描范围内的已知依赖漏洞。Python 扫描跳过六个可编辑工作区包。核对 CycloneDX 清单包含插件 1.8.3 及引擎 0.5.3。 |
+| `dsh plugin --profile desktop add <1.8.3 archive>`，重启后核对 Electron | 0。桌面显示 1.8.3 已启用并运行。清单、补丁和两个入口与归档一致。复核 11 个状态文件、凭证库、受管理补丁和其他包来源，内容与升级前一致。保留 1.8.2 和配置层的校验副本。 |
+| 本机「使用 Bybit OAuth 连接」与「取消授权」 | 通过。桌面显示授权入口和访问令牌掩码栏。取消无凭证的验证尝试后恢复连接按钮。未出现已完成的托管 OAuth 账户，未使用聊天中的授权内容。 |
+| Bybit 公开 Mainnet GET 与只读 SQLite 完整性查询 | 0。公开时钟和品种接口正常。UTC 2026-12-08 19:15 附近，`BTCUSDT` 最小 0.001 BTC 约 47.64 USDT，`ETHUSDT` 最小 0.01 ETH 约 14.41 USDT，`SOLUSDT` 最小 0.1 SOL 约 6.04 USDT，均按当时标记价且未计费。公开报价未核对账户购买力或批准任何标的。账本 0035 完整，执行命令、命令事件和策略请求均为 0。 |
+
+已验证的桌面 Bundle SHA-256 为 `38c223b40a1020579f9bae0112b4959dffcda51601663112f9dda2acb42b1acf`。新 OAuth 需要在本机完成 UID 选择，再交接给独立引擎。当前凭证的签名权限、保护启动后的私有对账、用户接管的真实订单和成交恢复仍待验收。 [主网验收步骤](../../docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
+
+`git fetch --no-tags origin codex/bybit-ai-quant-sdd` 退出 0。远端草稿 PR 仍为 `71e3341`。当前源码以本机提交 `85a2dbe` 和随后修复桌面转发的工作树为准。完整目标的交付提交及推送仍待主网验收。 [草稿 PR](https://github.com/XueHua-s/dsh_bybit_plugin/pull/1)
+
+### 主网签名 Key 在本机核验更换
+
+此前 Bybit 同意授权后仍返回原有的 V5 Key。记录 [Define AT-24](../features/DEFINE_DSH_BYBIT_AUTHORIZATION.md#2026-12-09-oauth-交付路径漂移) 和 [Design](../features/DESIGN_DSH_BYBIT_AUTHORIZATION.md#replacement-signing-key-check)。`preflight` 和 `start` 接受可选的 `--replaces-credentials-file`。原记录只在本机读取。候选 Key 相同则在启动签名进程前以固定错误退出 2。候选 Key 不同则继续现有账号、权限和保护检查。旧记录和比较参数不会交给签名进程。 [本机恢复步骤](../../docs/runbooks/mainnet-reconciliation-owner.md#resume-oauth-after-a-signing-credential-is-disclosed)
+
+| 验证命令或操作 | 退出码与结果 |
+| --- | --- |
+| `BYBIT_QUANT_TESTNET_HOST_PROBE=1 UV_OFFLINE=1 uv run --project python --locked --offline --no-sync pytest -q -rs --tb=short --disable-warnings`，限定 `test_bybit_mainnet_launcher.py`、`test_bybit_mainnet_preflight.py`、`test_native_credential_protection.py` 和 `test_credential_store_interop.py` | 0。53 项通过，独立凭证存储场景按环境跳过。八项新回归覆盖两个入口的相同 Key、不同 Key、错误环境及缺失参考记录。所有拒绝均在派生签名进程前，输出无 Key、Secret 和文件名。 |
+| `BYBIT_QUANT_TEST_VAULT_BACKEND=file UV_OFFLINE=1 uv run --project python --locked --offline --no-sync pytest -q -rs --tb=short python/apps/quant-engine/tests/test_credential_store_interop.py` | 0。两项通过，包括 DSH 写入加密文件后由独立进程读取的测试。 |
+| `uv run --project python --locked --offline --no-sync ruff check python/packages python/apps`、`ruff format --check python/packages python/apps`、`pyright python/packages python/apps` | 先 1，最终均为 0。修正类型错误和格式，并保留现有凭证保护测试调用的 `_credential_frame`。 |
+| `uv build --project python --offline --package bybit-quant-engine --wheel --no-create-gitignore --out-dir <private temp>` | 0。构建引擎 0.5.3，wheel 内启动器与本机源码逐字节一致。SHA-256 为 `59841357f2c0b00554cfd3f40ad75249f027bcf32017f1694c1677ca4f04a123`。 |
+| `UV_OFFLINE=1 uv run --project python --locked --offline --isolated --all-packages --no-editable --no-dev python -I -` | 0。独立安装的引擎与当前源码一致。合成 Key 命中旧记录时，启动器退出 2，执行器未被调用。 |
+| 读取 Bybit Agent Connect 及 Create Sub UID API Key 官方页面 | 0。Agent Connect 明确描述 OAuth 访问令牌续期及单独获取子账户签名凭证。通用创建子 UID API Key 的 API 面向新创建的子 UID，并要求主账户密钥。本轮没有对账户或密钥发起修改。 [Agent Connect](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [创建子 UID API Key](https://bybit-exchange.github.io/docs/v5/user/create-subuid-apikey) |
 
 ## 已批准的 Testnet OAuth 验收
 

@@ -336,6 +336,8 @@ async def build_verified_mainnet_runtime(
     reader: BybitMainnetReconciliationReader,
     authority: MainnetNativeAuthority,
     symbols: tuple[str, ...],
+    *,
+    proxy_url: str | None = None,
 ) -> NativeBybitRuntime:
     """Construct the native node only while a scoped Mainnet authority is active."""
     lease = await asyncio.to_thread(authority.current)
@@ -366,6 +368,7 @@ async def build_verified_mainnet_runtime(
         BybitCredentialMaterial(credential.api_key, credential.api_secret.decode("ascii")),
         symbols,
         loop=asyncio.get_running_loop(),
+        proxy_url=proxy_url,
     )
     return NativeBybitRuntime(node, strategy)
 

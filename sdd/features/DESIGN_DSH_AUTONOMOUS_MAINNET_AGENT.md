@@ -49,6 +49,24 @@ until a later cycle observes a flat position.
 
 ## Safety and recovery
 
+### Control probe drift on 2026-12-12
+
+The SQLite sandbox recorded a grant at revision 10, an incomplete order
+lookup and invalidation at 99, then a filled order at 100. The built-Host
+probe expected active authority after the fill. A later receipt must never
+restore an invalidated grant. In `apps/dsh-plugin/test/mainnet-control-process.ts`
+exercise rejection of a stop while the grant is provably active, before
+dispatch. After settlement, check that a rejected stop preserves the observed
+authority, including its original expiry or protected state. An approved stop
+must still leave entry disabled. Retain the existing durable replay and
+single-grant assertions. No runtime timeout, admission or policy change.
+
+The focused retry also timed out waiting for the new interpreter's first
+snapshot. In `python/apps/quant-engine/tests/test_bybit_mainnet_control_process.py`
+use the suite's existing cold-start timeout for the first status from each
+new process, as in the ownership-loss case. Keep the normal interval for
+later observations from an already running process.
+
 The live grant is bounded by absolute expiry, maximum duration, maximum order
 notional, maximum total exposure, daily loss, drawdown, symbol scope and
 strategy version. A stop or emergency action revokes entry and retires the
@@ -97,11 +115,42 @@ together from the committed ledger, then check current transport and control
 state. The process test holds a fixture poll immediately after commit to
 verify that the read stays ready across this interval.
 
+An unattended owner must keep reconciling and close cleanly if its CLI status
+pipe fills. A synchronous stdout flush reproduced a loopback HTTP stall. Write
+the Mainnet CLI's advisory JSON observations from a dedicated writer with one
+replaceable pending observation and a bounded shutdown flush. The capability
+endpoint, metrics and durable audit use their existing sources. Test with a
+pipe that is full at launch and remains unread through shutdown.
+
 | Path | Purpose |
 | --- | --- |
 | `python/packages/quant-data/alembic/versions/0035_mainnet_proposal_timing.py`, `python/packages/quant-data/src/quant_data/{mainnet_strategy_store,native_strategy_models}.py` | Preserve intake time and project strategy activity from the existing ledger |
 | `python/apps/quant-engine/src/quant_engine/{bybit_mainnet_owner,bybit_mainnet_status,operator_telemetry}.py` | Publish optional strategy activity and numeric metrics through the existing observation boundary |
+| `python/apps/quant-engine/src/quant_engine/{native_process_output,telemetry_adapters,bybit_mainnet_owner,bybit_owner_bootstrap,bybit_demo_launcher}.py` and `python/apps/quant-engine/tests/test_bybit_mainnet_{owner,status_output}.py` | Decouple Mainnet CLI status writes from the owner loop and verify progress and shutdown with a saturated pipe. Preserve the Demo and Testnet status writers. |
 | `contracts/openapi/quant-mainnet.v1.json`, `packages/ts/quant-api-client/src/{mainnet,generated/mainnet-paths,generated/mainnet-schema}.ts`, `apps/dsh-plugin/src/{client-mainnet,client-assets}.ts` | Read and display validated activity in the DSH status card |
+
+### Mainnet connections through a local proxy
+
+The installed Desktop could load public Mainnet data after inheriting DSH's
+official HTTPS proxy settings. The separate native owner still pinned its
+WebSockets to a direct connection. On the operator machine, direct Bybit
+private, trade and public upgrades timed out. Those same endpoints upgraded
+through the system's existing local HTTP proxy without authentication frames.
+
+The operator's native CLI binds an optional `--proxy-url` for preflight and
+startup. Validate a credential-free loopback HTTP authority at the process
+boundary. The selected route is explicit for the Mainnet signed GET transport,
+private reconciliation stream and the two Nautilus client configurations. Keep
+the venue origins, redirect rejection and TLS verification in their existing
+transport layers. The binding and approval digests describe account and order
+authority, so they do not incorporate the proxy. DSH uses its own documented
+launch environment for OAuth and public reads.
+
+| Path | Purpose |
+| --- | --- |
+| `python/packages/quant-execution/src/quant_execution/{bybit_proxy,bybit_read_transport,bybit_account,bybit_native_node}.py` | Validate the explicit CONNECT route, use it for pinned Mainnet HTTPS and give it to Nautilus. |
+| `python/apps/quant-engine/src/quant_engine/{bybit_mainnet_bootstrap,bybit_mainnet_owner,bybit_mainnet_execution,bybit_private_stream,bybit_websocket}.py` | Forward the operator route across preflight, reconciliation and authorized native startup. |
+| `python/apps/quant-engine/tests/test_bybit_mainnet_launcher.py` and proxy tests | Check CLI forwarding, the pinned CONNECT route, the private WebSocket arguments and both Nautilus configurations. |
 
 ## File manifest
 

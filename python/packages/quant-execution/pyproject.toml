@@ -1,6 +1,6 @@
 [project]
 name = "bybit-quant-execution"
-version = "0.1.0"
+version = "0.1.1"
 description = "Nautilus native replay, synthetic paper and gated Bybit Testnet execution components"
 license = "MIT AND LGPL-3.0-only"
 license-files = ["LICENSES/*.txt", "NOTICE.md"]

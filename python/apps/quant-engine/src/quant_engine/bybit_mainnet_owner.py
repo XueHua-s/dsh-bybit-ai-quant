@@ -8,6 +8,7 @@ import sys
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from time import monotonic, process_time, time_ns
@@ -51,7 +52,7 @@ from .bybit_private_stream import BybitPrivateStream, PrivateStreamHealth
 from .bybit_session import BybitAccountSession, BybitSessionUnavailable
 from .local_database_lock import open_bybit_account_lock
 from .market_data import Connector
-from .native_process_output import sanitized_native_output
+from .native_process_output import sanitized_native_output, threaded_status_output
 from .native_risk_observation import NativeRiskObservation, native_risk_view
 from .operator_telemetry import runtime_telemetry
 from .telemetry_adapters import MeasureVenueReads, owner_publisher
@@ -118,10 +119,11 @@ async def serve_mainnet(
     interval: float,
     publish: Callable[[dict[str, object]], None],
     connector: Connector | None = None,
+    proxy_url: str | None = None,
     lock_directory: Path | None = None,
     observation: MainnetObservationBinding | None = None,
     policy: MainnetControlPolicy | None = None,
-    runtime_factory: MainnetRuntimeFactory = build_verified_mainnet_runtime,
+    runtime_factory: MainnetRuntimeFactory | None = None,
 ) -> None:
     """Own a migrated Mainnet account with default protection and explicit local authorization."""
     identifier(session_id, "session")
@@ -162,14 +164,21 @@ async def serve_mainnet(
                 sessions = sessionmaker(storage.engine)
                 session = _MainnetAccountSession(sessions, profile, session_id, account_ref, symbols, storage.ownership)
                 await asyncio.to_thread(session.open)
-                stream = BybitPrivateStream(session, reader, connector=connector)
+                stream = BybitPrivateStream(session, reader, connector=connector, proxy_url=proxy_url)
                 emergency = MainnetEmergencyStore(sessions, session_id, account_ref)
                 history = OwnerVenueHistory(reader, profile, session_id, "mainnet") if observation is not None else None
                 controller = (
                     None
                     if policy is None
                     else MainnetOwnerControl(
-                        sessions, session, reader, stream, policy, lifecycle, runtime_factory, emergency
+                        sessions,
+                        session,
+                        reader,
+                        stream,
+                        policy,
+                        lifecycle,
+                        runtime_factory or partial(build_verified_mainnet_runtime, proxy_url=proxy_url),
+                        emergency,
                     )
                 )
                 await _observe(
@@ -406,7 +415,7 @@ def main(
     transport: ReadTransport | None = None,
     connector: Connector | None = None,
     lock_directory: Path | None = None,
-    runtime_factory: MainnetRuntimeFactory = build_verified_mainnet_runtime,
+    runtime_factory: MainnetRuntimeFactory | None = None,
 ) -> None:
     parser = mainnet_arguments(__doc__)
     add_mainnet_owner_arguments(parser)
@@ -440,13 +449,15 @@ def main(
         )
         with (
             sanitized_native_output() as (output, errors),
+            threaded_status_output(output) as write_status,
             runtime_telemetry(
                 args.telemetry_port, "mainnet_owner", diagnostics=errors, order_scope=(target, args.session)
             ) as telemetry,
         ):
             if telemetry is not None:
                 transport = MeasureVenueReads(
-                    transport or UrllibReadTransport(endpoint=BybitRestEndpoint.MAINNET), telemetry
+                    transport or UrllibReadTransport(endpoint=BybitRestEndpoint.MAINNET, proxy_url=args.proxy_url),
+                    telemetry,
                 )
             profile, reader, symbols = mainnet_inputs(args, transport, None)
             policy = (
@@ -469,8 +480,9 @@ def main(
                     symbols,
                     reader,
                     interval=args.reconcile_interval,
-                    publish=owner_publisher(output, telemetry),
+                    publish=owner_publisher(write_status, telemetry),
                     connector=connector,
+                    proxy_url=args.proxy_url,
                     lock_directory=lock_directory,
                     observation=observation,
                     policy=policy,

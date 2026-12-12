@@ -252,11 +252,13 @@ def build_mainnet_node(
     symbols: tuple[str, ...],
     *,
     loop: asyncio.AbstractEventLoop,
+    proxy_url: str | None = None,
 ) -> tuple[TradingNode, NativeMainnetStrategy]:
     """Construct an inert, explicit Mainnet node for the protected owner."""
     instruments = _native_instruments(symbols)
     strategy = NativeMainnetStrategy(loop, instruments)
-    node = _build_node(build_mainnet_linear_configs(binding, credentials), strategy, instruments, loop)
+    configs = build_mainnet_linear_configs(binding, credentials, proxy_url=proxy_url)
+    node = _build_node(configs, strategy, instruments, loop)
     return node, strategy
 
 

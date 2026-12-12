@@ -294,14 +294,16 @@ if __name__ == "__main__":
     service = subprocess.Popen([sys.executable, str(script), str(pid_file), "block" if block_native else "normal"])
     child_pid = None
     try:
-        deadline = monotonic() + 10
+        # A fresh interpreter imports the service before PaperRuntime's 15s startup window begins.
+        deadline = monotonic() + 30
         while not pid_file.exists() and monotonic() < deadline and service.poll() is None:
             sleep(0.02)
-        assert pid_file.exists()
+        assert pid_file.exists(), f"paper owner failed to start (exit={service.poll()})"
         child_pid = int(pid_file.read_text())
         if block_native:
             blocked_file = pid_file.with_name(pid_file.name + ".blocked")
-            while not blocked_file.exists() and monotonic() < deadline:
+            deadline = monotonic() + 5
+            while not blocked_file.exists() and monotonic() < deadline and service.poll() is None:
                 sleep(0.02)
             assert blocked_file.exists()
         else:

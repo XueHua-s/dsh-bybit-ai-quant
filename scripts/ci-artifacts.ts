@@ -247,6 +247,20 @@ export function validateRuntimeRequirements(text: string): void {
       throw new Error('Runtime requirements must contain only public exact third-party pins and SHA256 hashes')
   }
 }
+
+/** The version line describes this download. Rollback notes can still mention older versions. */
+export function checkBundleGuides(packageDir: string, bundleVersion: string, engineVersion: string): void {
+  for (const [file, label] of [
+    ['README.md', 'Python engine'],
+    ['README.zh-CN.md', 'Python 引擎'],
+  ] as const) {
+    const guide = readFileSync(join(packageDir, file), 'utf8')
+    const expected = `Bundle ${bundleVersion} · ${label} ${engineVersion}`
+    if (guide.split(/\r?\n/u).find((line) => line.startsWith('Bundle ')) !== expected)
+      throw new Error(`${file} version mismatch. Expected ${expected}`)
+  }
+}
+
 function assertSbom(path: string): void {
   const data = readFileSync(path, 'utf8')
   const sbom = object(JSON.parse(data) as unknown)
@@ -342,6 +356,7 @@ export function buildCiArtifacts(outputArgument: string): void {
         filename !== `${distribution}-${identity.version}-py3-none-any.whl`
       )
         throw new Error('Wheel identity mismatch')
+      if (name === 'engine') checkBundleGuides(join(scan, 'bundle/package'), bundle.version, identity.version)
       copyFileSync(wheel, join(output, filename))
       files.push(receipt(join(output, filename), 'native_workspace_wheel', identity))
     }

@@ -12,8 +12,6 @@ from quant_execution.bybit_read_limits import BybitReadRateLimited
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 if TYPE_CHECKING:
-    from typing import TextIO
-
     from quant_execution.bybit_read_transport import ReadTransport
 
     from .monitoring import HealthMonitor
@@ -69,10 +67,12 @@ async def sample_market_health(telemetry: RuntimeTelemetry, monitor: HealthMonit
         await asyncio.sleep(2)
 
 
-def owner_publisher(output: TextIO, telemetry: RuntimeTelemetry | None) -> Callable[[dict[str, object]], None]:
+def owner_publisher(
+    write_status: Callable[[str], None], telemetry: RuntimeTelemetry | None
+) -> Callable[[dict[str, object]], None]:
     def publish(status: dict[str, object]) -> None:
         observed = {key: value for key, value in status.items() if key != "strategy_activity"}
-        print(json.dumps(observed, separators=(",", ":")), file=output, flush=True)
+        write_status(json.dumps(observed, separators=(",", ":")))
         if telemetry is not None:
             telemetry.observe_owner(status)
 

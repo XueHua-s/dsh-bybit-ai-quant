@@ -251,6 +251,19 @@ jobs:
           echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
       - name: Build, unpack, inspect and scan the finite download set
         run: node scripts/ci-artifacts.ts --output "$RUNNER_TEMP/bybit-quant-ci-download"
+      - name: Verify the native download without the source checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/bybit-quant-ci-download"
+          sha256sum --check SHA256SUMS
+          runtime="$(mktemp -d "$RUNNER_TEMP/native.XXXXXXXX")"
+          uv venv --python 3.12 "$runtime"
+          uv pip install --python "$runtime/bin/python" --no-deps --require-hashes -r native-runtime-requirements.txt
+          uv pip install --python "$runtime/bin/python" --no-deps ./bybit_quant_*.whl
+          for command in link-dsh preflight start; do
+            "$runtime/bin/python" -I -m quant_engine.bybit_mainnet_launcher "$command" --help
+          done
       - name: Upload CI test artifacts after all required jobs passed
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

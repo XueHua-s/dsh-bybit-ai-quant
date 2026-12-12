@@ -74,11 +74,12 @@ try {
   assert.ok(handler)
   const code = mode === 'wrong-code' ? link.slice(0, -1) + (link.endsWith('0') ? '1' : '0') : link
   const origin = mode === 'remote' ? 'https://trusted.example' : 'http://127.0.0.1:8769'
+  const desktop = env === 'live' && mode !== 'remote'
   const result = await handler(
-    new Request(origin + BYBIT_OAUTH_ACTION_PATH, {
+    new Request((desktop ? 'http://dsh.internal' : origin) + BYBIT_OAUTH_ACTION_PATH, {
       method: 'POST',
       headers: {
-        origin,
+        ...(desktop ? { host: '127.0.0.1:8769' } : { origin }),
         'content-type': 'application/json',
         [BYBIT_OAUTH_ACTION_HEADER]: '1',
       },

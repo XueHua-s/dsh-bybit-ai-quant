@@ -43,6 +43,12 @@ followed by bounded unattended operation with durable recovery and audit.
     `DerivativesTrade`, when those are the only active scopes. Require the
     signed key, verified subaccount, independent authorization and reviewed
     USDT perpetual scope at the existing checkpoints.
+16. Allow an operator to select an existing local HTTP CONNECT proxy for
+    Mainnet signed reads, private reconciliation and Nautilus. The route must
+    preserve TLS verification, pinned Bybit endpoints and independent authority.
+17. Deliver all six workspace wheels together. The engine shall declare the
+    minimum execution distribution that includes its Mainnet network support.
+    Installation from the verified download shall work without the checkout.
 
 ## Out of scope
 
@@ -86,6 +92,13 @@ followed by bounded unattended operation with durable recovery and audit.
   checks. If the combination includes any other active permission or evidence
   fails identity checks, then the owner shall deny the key.
 - A real Mainnet order is tested only after the user completes local takeover.
+- A configured local proxy routes Mainnet HTTPS and WebSocket connections
+  consistently. Invalid addresses are refused before signing or network access.
+- Given a clean Python 3.12 environment and a verified artifact set, the
+  installed launcher shall load link, preflight and protected startup help
+  without a Profile, account or live connection. If any required module is
+  absent, the CI download shall be withheld. Existing Bundle 1.8.3 shall
+  continue to work with the new native pair.
 
 ## Verify Gate
 

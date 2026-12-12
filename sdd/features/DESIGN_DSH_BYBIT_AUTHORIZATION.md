@@ -101,9 +101,14 @@ Testnet 账本身份由 `TrustedBybitProfile` 使用原有六个账户绑定字�
 - `DshOAuthAttempt` gains `enter_token` with the original validated consent URL.
 - The managed flow shares account selection and record commit across both methods. Its local method races the PKCE result with a cancellable secret prompt and validates the token before any upstream request. The losing input closes before account lookup.
 - The Host never returns the submitted token, and all failure messages are fixed strings.
+- The installed DSH Desktop validates the application renderer before relaying an authenticated request. It strips Origin and Fetch Metadata. For that request shape, the secret actions require the Host's internal route, a physical loopback Host header, and the explicit action marker. Web requests that supply Origin still pass the same-origin checks.
 - Use the subaccount UID as the Settings label so provider-supplied free text never enters the authorization prompt. The CLI keeps its existing account-list format.
 - The legacy terminal `start` command observes the same listener's terminal result. A refused or expired callback exits nonzero; the successful callback still stores only encrypted pending state for `exchange`.
 - Mainnet settings may link the selected account to the separate owner with a one-time receiver offer. The receiver independently binds the expected UID. Mainnet and Testnet use distinct HMAC proof domains. The Mainnet receiver creates an encrypted, exclusive file in the existing live OAuth selection format, which the launcher already reads for signed preflight and protected startup. Linking performs no signed preflight, changes no exchange permissions and carries no entry authority.
+
+### Replacement signing key check
+
+Browser consent has returned the same signing key after the earlier credential disclosure. The runbook required a local comparison, and the launcher had no way to perform it. Add optional `--replaces-credentials-file` to the native launcher for signed preflight and protected start. Read both records through the same owner-only file and Mainnet account validation. Compare their API key identifiers before handing anything to the signer. The launcher retains the existing private FIFO interface and reports a fixed error if the key is the same. Only the selected pair enters the FIFO. Older deployments without an archived reference can use the existing launcher arguments. The optional check never modifies either record or changes the protected start and order admission rules.
 
 ### File manifest extension
 
@@ -117,5 +122,6 @@ Testnet 账本身份由 `TrustedBybitProfile` 使用原有六个账户绑定字�
 | `apps/dsh-plugin/src/client-settings-strings.ts` | Add bilingual prompt and status strings. |
 | `apps/dsh-plugin/src/lib/bybit-oauth.ts` and `apps/dsh-plugin/scripts/bybit-oauth.ts` | Report the terminal callback's result to the command caller. |
 | `apps/dsh-plugin/src/lib/bybit-owner-handoff.ts`, `python/apps/quant-engine/src/quant_engine/bybit_owner_handoff.py` and the two owner launchers | Share the one-shot protocol with a Mainnet proof domain and persist a new encrypted live selection. |
+| `python/apps/quant-engine/src/quant_engine/bybit_mainnet_launcher.py` and `python/apps/quant-engine/tests/test_bybit_mainnet_launcher.py` | Verify replacement key identity locally and confirm that retired keys and invalid reference records cannot reach the signer. |
 | OAuth, settings, official lifecycle fixture and native process tests | Exercise both input paths, rejection and cancellation, and the live/Testnet handoff boundary. |
 | Bundle/engine versions, SBOMs, CI, bilingual READMEs, runbook, Build Report and Handoff | Release the paired Bundle and launcher, show the operator path and record verification. |

@@ -19,9 +19,18 @@ export function dashboardOriginAllowed(request: Request, target: URL): boolean {
 
 /** Credential inputs also require a local browser authority, even on a trusted Web Profile. */
 export function localDashboardOriginAllowed(request: Request, target: URL): boolean {
-  const origin = request.headers.get('origin')
-  if (origin === null || !dashboardOriginAllowed(request, target)) return false
-  return isLocalAuthority(target.host) && isLocalAuthority(request.headers.get('host') ?? target.host)
+  if (!dashboardOriginAllowed(request, target)) return false
+  const authority = request.headers.get('host')
+  if (request.headers.has('origin')) return isLocalAuthority(target.host) && isLocalAuthority(authority ?? target.host)
+  // Desktop 0.2.2-rc.5 validates the renderer, strips browser provenance
+  // headers and forwards with the local owner's cookie. Exact routes still
+  // require DSH owner admission and the plugin's POST action header.
+  return (
+    target.origin === 'http://dsh.internal' &&
+    authority !== null &&
+    isLoopbackAuthority(authority) &&
+    !request.headers.has('sec-fetch-site')
+  )
 }
 
 function isLocalBridgeOrigin(origin: string, target: URL, authority: string | null): boolean {
@@ -41,13 +50,19 @@ function isLocalBridgeOrigin(origin: string, target: URL, authority: string | nu
 }
 
 function isLocalAuthority(authority: string): boolean {
+  return authority === 'dsh.internal' || isLoopbackAuthority(authority)
+}
+
+function isLoopbackAuthority(authority: string): boolean {
   try {
     const parsed = new URL(`http://${authority}`)
     return (
-      parsed.hostname === 'dsh.internal' ||
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1' ||
-      parsed.hostname === '[::1]'
+      parsed.username === '' &&
+      parsed.password === '' &&
+      parsed.pathname === '/' &&
+      parsed.search === '' &&
+      parsed.hash === '' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]')
     )
   } catch {
     return false

@@ -49,7 +49,10 @@ const ctx: PluginContext = {
       async request(input) {
         assert.equal(input.agent, agent)
         assert.equal(input.signal, signal)
-        if (operation === 'enable') {
+        if (operation === 'enable' && input.callId === 'mainnet fixture stop before dispatch') {
+          assert.equal(input.toolName, 'quant_stop_trading')
+          assert.match(input.reason ?? '', new RegExp(session, 'u'))
+        } else if (operation === 'enable') {
           assert.equal(input.toolName, 'quant_enable_live_trading')
           assert.equal(input.callId, `mainnet fixture ${decision === 'rejected' ? 'denied' : 'approved'}`)
           assert.match(input.reason, /mainnet-fixture-account/u)
@@ -100,6 +103,8 @@ try {
       ok: boolean
       data: {
         order_submission_allowed: boolean
+        authorized_until_ms: number | null
+        protected: boolean
         emergency?: { sequence: number } | null
         position_exit: { sequence: number } | null
       }
@@ -108,6 +113,15 @@ try {
     return result.data
   }
   const status = async () => (await observe()).order_submission_allowed
+  const checkRejectedStop = async (stop: ToolDefinition, callId: string) => {
+    const before = await observe()
+    assert.deepEqual(await stop.execute(args, auth(callId)), { ok: false, code: 'approval_rejected' })
+    const after = await observe()
+    assert.equal(after.authorized_until_ms, before.authorized_until_ms)
+    assert.equal(after.order_submission_allowed, before.order_submission_allowed)
+    assert.equal(after.protected, !before.order_submission_allowed)
+    return after
+  }
   if (operation === 'enable') {
     const enable = tools.get('quant_enable_live_trading')!
     const bounded = { ...args, duration_seconds: 40 }
@@ -130,6 +144,14 @@ try {
     assert.equal(result.data.session_id, session)
     assert.ok(result.data.expires_at_ms > Date.now())
     assert.equal(prompts, 2)
+    // Prove rejection preserves an active grant before an order lookup can invalidate it.
+    const deadline = performance.now() + 2_000
+    while (!(await status()) && performance.now() < deadline) await pause(50, undefined, { signal })
+    decision = 'rejected'
+    const active = await checkRejectedStop(tools.get('quant_stop_trading')!, 'mainnet fixture stop before dispatch')
+    assert.equal(active.order_submission_allowed, true)
+    assert.equal(active.authorized_until_ms, result.data.expires_at_ms)
+    assert.equal(prompts, 3)
   } else if (reduce) {
     const exit = tools.get('quant_reduce_mainnet_position')!
     const intent = {
@@ -161,17 +183,13 @@ try {
   } else {
     const stop = tools.get(operation === 'emergency' ? 'quant_emergency_stop' : 'quant_stop_trading')!
     const caller = auth(`mainnet fixture ${operation}`)
-    assert.deepEqual(await stop.execute(args, caller), { ok: false, code: 'approval_rejected' })
     if (operation === 'emergency') {
+      assert.deepEqual(await stop.execute(args, caller), { ok: false, code: 'approval_rejected' })
       assert.equal((await observe()).emergency, null)
     } else {
-      const deadline = performance.now() + 2_000
-      let ready = await status()
-      while (!ready && performance.now() < deadline) {
-        await pause(50, undefined, { signal })
-        ready = await status()
-      }
-      assert.equal(ready, true)
+      // A fill may arrive after an incomplete lookup already fenced this grant.
+      const settled = await checkRejectedStop(stop, caller.callId)
+      if (settled.protected) assert.equal(settled.authorized_until_ms, null)
     }
     decision = 'allowed-once'
     const result = (await stop.execute(args, caller)) as { ok: boolean }

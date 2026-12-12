@@ -9,6 +9,7 @@ from typing import Never
 
 from quant_execution.bybit_mainnet_preflight import BybitMainnetReconciliationReader
 from quant_execution.bybit_preflight import BybitRestEndpoint, PreflightStatus, ProfileBinding
+from quant_execution.bybit_proxy import mainnet_proxy_url
 from quant_execution.bybit_read_transport import ReadTransport, UrllibReadTransport
 
 from .bybit_private_frame import read_profile_credential
@@ -26,6 +27,7 @@ def add_mainnet_binding_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--expected-uid", required=True, help="independently configured subaccount UID")
     parser.add_argument("--expected-parent-uid")
     parser.add_argument("--symbol", action="append", required=True, help="reviewed USDT perpetual, repeatable")
+    parser.add_argument("--proxy-url", type=mainnet_proxy_url, help="local HTTP CONNECT proxy for Bybit")
 
 
 def add_mainnet_owner_arguments(parser: argparse.ArgumentParser) -> None:
@@ -63,7 +65,7 @@ def mainnet_inputs(
     ):
         raise ValueError("invalid Mainnet account identity")
     resolver = read_profile_credential(args.credentials_fd, profile.profile_ref, environment="mainnet")
-    client = UrllibReadTransport(endpoint=endpoint) if transport is None else transport
+    client = UrllibReadTransport(endpoint=endpoint, proxy_url=args.proxy_url) if transport is None else transport
     return profile, BybitMainnetReconciliationReader(resolver, client, clock_ms), tuple(sorted(args.symbol))
 
 

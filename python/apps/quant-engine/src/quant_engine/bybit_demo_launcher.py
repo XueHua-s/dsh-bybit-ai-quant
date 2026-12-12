@@ -5,6 +5,7 @@ import asyncio
 import sys
 from collections.abc import Sequence
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
 from quant_execution.bybit_http_provider import BybitDemoReconciliationReader
@@ -119,7 +120,7 @@ def main(
                     args.status_capability_socket,
                     args.status_port,
                     interval=args.reconcile_interval,
-                    publish=owner_publisher(status, telemetry),
+                    publish=owner_publisher(partial(print, file=status, flush=True), telemetry),
                     telemetry=telemetry,
                     connector=connector,
                     lock_directory=lock_directory,

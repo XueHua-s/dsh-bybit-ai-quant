@@ -19,6 +19,15 @@ assert.equal(allowed({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.exa
 assert.equal(allowed({ 'sec-fetch-site': 'cross-site', host: 'dsh.internal' }), false)
 assert.equal(allowed({ origin: 'http://127.0.0.1:50473', host: 'evil.example' }), false)
 assert.equal(localDashboardOriginAllowed(new Request(target), target), false)
+const throughDesktop = (headers: Record<string, string>) =>
+  localDashboardOriginAllowed(new Request(target, { method: 'POST', headers }), target)
+assert.equal(throughDesktop({ host: '127.0.0.1:50473' }), true)
+assert.equal(throughDesktop({ host: '[::1]:50473' }), true)
+assert.equal(throughDesktop({ host: 'dsh.internal' }), false)
+assert.equal(throughDesktop({ host: 'trusted.example' }), false)
+assert.equal(throughDesktop({ host: '127.0.0.1:50473', origin: 'null' }), false)
+assert.equal(throughDesktop({ host: '127.0.0.1:50473', 'sec-fetch-site': 'cross-site' }), false)
+assert.equal(throughDesktop({ host: '127.0.0.1:50473', 'sec-fetch-site': 'same-origin' }), false)
 for (const origin of ['http://127.0.0.1:50473', 'http://[::1]:50473', 'https://dsh.internal']) {
   assert.equal(
     localDashboardOriginAllowed(new Request(target, { headers: { origin, host: 'dsh.internal' } }), target),

@@ -67,7 +67,7 @@ def test_public_connector_uses_a_direct_websocket(monkeypatch: pytest.MonkeyPatc
         assert url == BybitMarketDataAdapter.TESTNET_URL and proxy is None
         return socket
 
-    monkeypatch.setattr("quant_engine.bybit_websocket._DirectConnect", connect)
+    monkeypatch.setattr("quant_engine.bybit_websocket._NoRedirectConnect", connect)
     assert asyncio.run(_connect(BybitMarketDataAdapter.TESTNET_URL)) is socket
 
 

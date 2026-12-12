@@ -42,3 +42,16 @@ The repository can prove the live path with fixtures and read-only Mainnet
 checks before a real order. The first real order, fill, reduce-only close and
 post-fill recovery remain a user-operated acceptance step because they change
 financial state.
+
+## Native distribution follow-up on 2026-12-12
+
+The retained 1.8.2 and 1.8.3 archives both name their execution wheel
+`0.1.0`. Only the latter contains the proxy module imported by the new
+owner. The retained 1.8.3 directory also lacks four wheels and the verified
+install manifests. A source checkout can hide these problems.
+
+ASSUMIDO for autonomous delivery — keep the installed 1.8.3 Bundle and its
+rollback archive intact. Give the changed native distributions distinct
+patch versions and test the complete download outside the repository.
+An archive-only inspection cannot demonstrate that the launcher imports.
+This adds no trading authority and makes no change to the desktop Profile.

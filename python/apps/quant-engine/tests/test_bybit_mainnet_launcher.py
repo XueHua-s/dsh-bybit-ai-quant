@@ -23,9 +23,11 @@ class _ExecIntercepted(Exception):
     pass
 
 
-def _credential_source(path: Path, environment: str = "live") -> Path:
+def _credential_source(
+    path: Path, environment: str = "live", *, api_key: str = _KEY, api_secret: str = _SECRET.decode("ascii")
+) -> Path:
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
-        json.dump({"env": environment, "apiKey": _KEY, "apiSecret": _SECRET.decode("ascii")}, handle)
+        json.dump({"env": environment, "apiKey": api_key, "apiSecret": api_secret}, handle)
     return path
 
 
@@ -71,6 +73,7 @@ def test_mainnet_launch_transfers_credentials_and_policy_through_distinct_fifos(
         else _credential_source(tmp_path / "credentials.json")
     )
     args = [command, *_binding(source)]
+    args.extend(["--proxy-url", "http://127.0.0.1:4321/"])
     policy_payload = b'{"fixture":true}'
     if command == "start":
         policy = tmp_path / "policy.json"
@@ -99,6 +102,7 @@ def test_mainnet_launch_transfers_credentials_and_policy_through_distinct_fifos(
         module = "bybit_mainnet_owner" if command == "start" else "bybit_mainnet_bootstrap"
         assert argv[1:4] == ["-I", "-m", f"quant_engine.{module}"]
         assert "--symbol=BTCUSDT" in argv
+        assert "--proxy-url=http://127.0.0.1:4321" in argv
         assert f"--expected-uid={_PROFILE.expected_uid}" in argv
         assert not any(_KEY in argument or _SECRET.decode("ascii") in argument for argument in argv)
         assert not any(str(source) in argument for argument in argv)
@@ -150,6 +154,48 @@ def test_mainnet_launcher_refuses_an_oauth_source_for_another_uid(
     monkeypatch.setattr(bybit_private_frame.os, "execve", unexpected_exec)
     with pytest.raises(SystemExit, match="2"):
         bybit_mainnet_launcher.main(["preflight", *_binding(source)])
+
+
+@pytest.mark.parametrize("command", ["preflight", "start"])
+@pytest.mark.parametrize("reference", ["retired", "distinct", "wrong-environment", "missing"])
+def test_mainnet_launcher_compares_retired_key_before_exec(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], command: str, reference: str
+) -> None:
+    source = _oauth_source(tmp_path, monkeypatch, _PROFILE.expected_uid)
+    retired = tmp_path / "retired.json"
+    retired_secret = "mock-retired-signing-secret-material"
+    retired_key = _KEY if reference == "retired" else "mock-retired-signing-key"
+    if reference != "missing":
+        _credential_source(
+            retired,
+            "testnet" if reference == "wrong-environment" else "live",
+            api_key=retired_key,
+            api_secret=retired_secret,
+        )
+    args = [command, *_binding(source), "--replaces-credentials-file", str(retired)]
+    if command == "start":
+        args.extend(["--database", str(tmp_path / "native.sqlite"), "--session", "test", "--account-ref", "fixture"])
+
+    def inspect_exec(_module: str, argv: Sequence[str], frames: Sequence[tuple[str, bytes]]) -> Never:
+        assert reference == "distinct"
+        assert all("credentials-file" not in part and str(retired) not in part for part in argv)
+        assert len(frames) == 1 and frames[0][0] == "--credentials-fd"
+        frame = json.loads(frames[0][1])
+        assert frame["api_key"] == _KEY and frame["api_secret"] == _SECRET.decode("ascii")
+        raise _ExecIntercepted
+
+    monkeypatch.setattr(bybit_mainnet_launcher, "exec_with_private_frames", inspect_exec)
+    if reference == "distinct":
+        with pytest.raises(_ExecIntercepted):
+            bybit_mainnet_launcher.main(args)
+        assert capsys.readouterr() == ("", "")
+    else:
+        with pytest.raises(SystemExit, match="2"):
+            bybit_mainnet_launcher.main(args)
+        error = capsys.readouterr().err
+        assert all(value not in error for value in (_KEY, retired_key, retired_secret, str(retired)))
+        if reference == "retired":
+            assert error == "Mainnet launcher refused the retired Bybit signing key.\n"
 
 
 def _link_args(source: Path) -> list[str]:

@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   buildCiArtifacts,
+  checkBundleGuides,
   scanArtifacts,
   unpackArtifact,
   pullRequestCheckoutKind,
@@ -16,6 +17,19 @@ import {
 
 const directory = mkdtempSync(join(tmpdir(), 'bq-ci-artifact-test-'))
 try {
+  const guides = join(directory, 'guides')
+  mkdirSync(guides)
+  const checkGuides = () => checkBundleGuides(guides, '1.2.3', '0.4.1')
+  const english = join(guides, 'README.md')
+  const chinese = join(guides, 'README.zh-CN.md')
+  writeFileSync(english, '# Plugin\n\nBundle 1.2.3 · Python engine 0.4.1\nPrevious engine 0.4.0\n')
+  assert.throws(checkGuides, /README\.zh-CN\.md/u)
+  writeFileSync(chinese, '# 插件\r\n\r\nBundle 1.2.3 · Python 引擎 0.4.1\r\n')
+  checkGuides()
+  writeFileSync(chinese, 'Bundle 1.2.3 · Python 引擎 0.4.0\n\n升级至 Python 引擎 0.4.1\n')
+  assert.throws(checkGuides, /README\.zh-CN\.md version mismatch/u)
+  writeFileSync(english, 'Bundle 1.2.2 · Python engine 0.4.1\n')
+  assert.throws(checkGuides, /README\.md version mismatch/u)
   assert.throws(() => buildCiArtifacts(directory), /must not exist/u)
   assert.throws(
     () => buildCiArtifacts(fileURLToPath(new URL('../artifact-output-must-not-be-created', import.meta.url))),

@@ -1,6 +1,6 @@
 # DeepSeek Harness 的 Bybit Quant 插件
 
-Bundle 1.8.3 · Python 引擎 0.5.3
+Bundle 1.8.3 · Python 引擎 0.5.4
 
 将归档保存在长期保留的目录，再从 DeepSeek Harness 的「插件」面板安装。Profile 会记录归档路径。打开「Bybit → 设置 → 使用 Bybit OAuth 连接」，按 UID 选择子账户。若 Bybit 成功页显示访问令牌，请填入本机 DSH 设置的掩码输入框。新安装默认使用 Testnet。主网交易需要独立的原生执行进程和明确审批。
 
@@ -25,7 +25,7 @@ Bundle 1.8.3 · Python 引擎 0.5.3
 
 `aiBackgroundLoopEnabled` 默认关闭。普通 Testnet 周期记录模拟决策，internal-paper 模式使用独立的合成服务。原生 Testnet 策略请求需要 `testnetProposalSocket`、匹配的执行进程、有效操作员授权及已准入的策略证据。Live 模式通过 `mainnetProposalSocket` 和限时授权，每周期从原生执行进程已审阅的策略目录中提出一个目标。原生执行进程核对签名证据和风险限额，再由 Nautilus 派发开仓或有上限的只减仓订单。
 
-主网运行需要配套引擎 0.5.3、quant-data 0.2.2，并应用 Alembic 迁移 `0035_mainnet_proposal_timing`。
+主网运行时，请在新的 Python 3.12 环境安装同一份已校验下载中的六个 wheel，保留原环境以便回退。引擎 0.5.4 需要 quant-execution 0.1.1 或更新版本，旧包可能缺少启动所需的代理模块。本次配套的 quant-data 0.2.2 使用 Alembic 迁移 `0035_mainnet_proposal_timing`。
 
 部署主网时，在浏览器以 Bybit 主账户完成授权，再按 UID 选择已有的 AI 子账户。使用「连接独立主网引擎」填写本机启动器的一次性码，生成供签名预检读取的加密文件。执行进程核对签名返回的权限，发现钱包划转等额外权限时拒绝接入。执行签名读取和保护启动期间保持调度关闭。[主网 OAuth 接入步骤](https://github.com/XueHua-s/dsh_bybit_plugin/blob/codex/bybit-ai-quant-sdd/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
 

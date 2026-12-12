@@ -1,5 +1,19 @@
 # CI Bundle 测试产物交付
 
+## 2026-12-12 原生包升级兼容性
+
+**Drift**　归档内的引擎 0.5.3 已导入 `quant_execution.bybit_proxy`，但元数据接受任何执行包版本。留存的 1.8.2 和 1.8.3 各含一个同名 0.1.0 wheel，只有后者含该模块。工作区的可编辑安装不能证明下载包可以独立启动。
+
+**决定**　沿用已安装的 DSH 1.8.3。变更 `python/packages/quant-execution/pyproject.toml` 为 0.1.1，在 `python/apps/quant-engine/pyproject.toml` 中由引擎 0.5.4 声明执行包下限，刷新 `python/uv.lock` 及 SBOM。版本约束归引擎维护，Host、策略和 Profile 均无需识别 Python 版本。保留 0.5.3 作为既有 OAuth 交接协议的起始版本。
+
+**随包说明**　首次解压发现 `apps/dsh-plugin/README.md` 和 `README.zh-CN.md` 仍建议搭配引擎 0.5.3。同步说明六个 wheel 的安装方式和本次配套版本，重新构建本地候选包并核对运行文件。保留原安装路径及回退包，每份归档用独立 SHA-256 标识。
+
+**防止复发**　用 `scripts/ci-artifacts.ts` 已读出的 Bundle 和引擎 wheel 版本检查归档内两份说明的版本行。只核对版本行，允许正文记录旧版本和恢复步骤。在 `scripts/test-ci-artifacts.ts` 覆盖双语通过、版本过期、说明缺失和正文提及新版本的情况。此检查与版本解析共处于打包层，Host 不感知说明的格式。
+
+**验收**　在 `.github/workflows/ci.yml` 的实际制品扫描与上传之间，校验 SHA256SUMS，在独立临时目录按双语 README 安装锁定依赖和全部 wheel。以隔离模式加载本机交接、只读预检和启动命令的帮助。缺失模块必须阻止上传。只运行帮助，不读取凭证、不启动账户进程。更新主网与升级手册。本地额外复验从旧安装升级。对应主网 Define 第 17 项。
+
+**设计复核**　按 software-design-philosophy 的八项诊断，本次打包改动满足 8/8，评分 10/10，未发现未满足项。版本由 wheel 和插件清单提供，调用方只提供目录和实际版本，说明格式与错误处理留在同一检查函数内。版本行用途、旧版本回退语义及运行边界写入接口注释与手册，审查覆盖了历史混装复现、负例和新环境安装。评分只覆盖本轮结构调整。远端 CI、账户授权和主网运行各自验收。
+
 2026-12-03；当前隔离源码基线。原始 `DEFINE_BYBIT_AI_QUANT.md` / `DESIGN_BYBIT_AI_QUANT.md` 要求可安装 DSH Bundle、独立 Python 组件、校验与可审计交付；本项恢复该交付边界，不新增插件运行时或交易功能。
 
 ## 基线与 drift

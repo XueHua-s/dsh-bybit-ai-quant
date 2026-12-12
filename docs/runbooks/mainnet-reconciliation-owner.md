@@ -6,7 +6,7 @@ Local credential storage and explicit legacy-record protection: [encrypted stora
 
 ## Prepare the owner
 
-Stop the owner, verify a recovery backup of its dedicated SQLite database and apply Alembic revision `0035_mainnet_proposal_timing` or newer before launching engine 0.5.3. The database retains reconciliation evidence, approvals, emergency revocations, position-exit records, strategy requests, request admission times and the IDs abandoned during Host recovery. Existing requests without a recorded time retain an unknown age. Downgrade refuses to erase existing authority, dispatch, emergency, position-exit, strategy-audit or proposal-timing records. Keep the database in an operator-controlled directory. The owner keeps a second lock for the Bybit UID under the current user's private `~/.bybit-quant-mainnet` directory, which prevents the same user from running a second owner for the same UID through another database. [Migration and recovery](../../sdd/reports/ADR_MIGRATION_BACKUP.md)
+Stop the owner, verify a recovery backup of its dedicated SQLite database and apply Alembic revision `0035_mainnet_proposal_timing` or newer before launching engine 0.5.4. The database retains reconciliation evidence, approvals, emergency revocations, position-exit records, strategy requests, request admission times and the IDs abandoned during Host recovery. Existing requests without a recorded time retain an unknown age. Downgrade refuses to erase existing authority, dispatch, emergency, position-exit, strategy-audit or proposal-timing records. Keep the database in an operator-controlled directory. The owner keeps a second lock for the Bybit UID under the current user's private `~/.bybit-quant-mainnet` directory, which prevents the same user from running a second owner for the same UID through another database. [Migration and recovery](../../sdd/reports/ADR_MIGRATION_BACKUP.md)
 
 For a new SQLite owner, initialize a database in a private directory and migrate it from the workspace. For an existing owner, set `MAINNET_DB` to its migrated ledger.
 
@@ -18,12 +18,22 @@ pnpm db:upgrade "$MAINNET_DB"
 sqlite3 "$MAINNET_DB" 'SELECT version_num FROM alembic_version;'
 ```
 
+### Run from the verified download
+
+With [all six wheels installed](../../README.md#offline-native-execution-and-verification-limits), use `.venv/bybit-native/bin/python -I -m quant_engine.bybit_mainnet_launcher` in place of `pnpm mainnet:owner` throughout this guide. Run these help checks from the extracted directory before linking. They require no account or network access.
+
+```sh
+for command in link-dsh preflight start; do
+  .venv/bybit-native/bin/python -I -m quant_engine.bybit_mainnet_launcher "$command" --help
+done
+```
+
 ### Connect with Bybit OAuth
 
-Bybit OAuth retrieves the selected AI subaccount's V5 signing credential. Use a local DSH Mainnet Profile on the same machine as the owner. Pair Bundle 1.8.3 and engine 0.5.3 or later for the one-time DSH handoff. [Bybit OAuth guide](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [Bybit V5 authentication](https://bybit-exchange.github.io/docs/v5/guide#authentication)
+Bybit OAuth retrieves the selected AI subaccount's V5 signing credential. Use a local DSH Mainnet Profile on the same machine as the owner. Bundle 1.8.3 supports the one-time handoff from engine 0.5.3 onward. Use engine 0.5.4 with quant-execution 0.1.1 for the local proxy and retired-key checks. [Bybit OAuth guide](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [Bybit V5 authentication](https://bybit-exchange.github.io/docs/v5/guide#authentication)
 
 1. In Bybit, verify the UID of the existing AI subaccount. The Mainnet owner accepts the exact signed Unified-account contract grant `ContractTrade: ["Order", "Position"]` plus `Derivatives: ["DerivativesTrade"]`. Every other active permission, including wallet transfers, rejects admission with `permissions_unknown_or_excessive`. The owner verifies the actual signed `/v5/user/query-api` response before private-stream login and every reconciliation. [Modify Sub API Key](https://bybit-exchange.github.io/docs/v5/user/modify-sub-apikey) · [Signed permission fields](https://bybit-exchange.github.io/docs/v5/user/apikey-info)
-2. Open **Bybit → Settings → Connect with Bybit OAuth**. Sign in to the Bybit main account that owns the AI subaccount, review the grant, and authorize. If Bybit displays an access token on its success page, paste a fresh, private token into the masked DSH Settings field. Return to DSH and select the verified UID. An OAuth link expires after five minutes. Start a new attempt when it expires.
+2. Open **Bybit → Settings → Connect with Bybit OAuth**. Sign in to the Bybit main account that owns the AI subaccount, review the grant, and authorize. If Bybit displays an access token on its success page, enter a fresh, private token in the masked DSH Settings field. Return to DSH and select the verified UID. Confirm that Settings displays **Bybit OAuth is connected** and offers **Link the independent Mainnet engine**. The browser success page confirms consent. DSH saves the selected account after the callback or masked entry and the UID selection. An OAuth link expires after five minutes. Start a new attempt when it expires.
 3. Set `MAINNET_UID` to the verified AI subaccount UID. In an interactive terminal on that machine, choose a new file in a private directory and run the link command. After it displays a one-time code, enter the code under **Link the independent Mainnet engine** in DSH Settings. Keep the terminal open until it confirms that the encrypted record was created. The launcher binds the environment and UID and refuses to replace an existing file. The link code expires after three minutes.
 
 ```sh
@@ -48,20 +58,22 @@ MAINNET_CREDENTIAL_SOURCE="$MAINNET_OAUTH_HOME/bybit-quant/live/credentials.json
 
 ### Resume OAuth after a signing credential is disclosed
 
-Another OAuth consent can return the same V5 signing key for the selected UID. If a token or signing credential was disclosed, revoke the affected authorization or signing key in Bybit. Keep the owner protected while Bybit confirms reissuance for the existing AI subaccount. [Bybit OAuth guide](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [Bybit Support](https://www.bybit.com/en/help-center/s/webform)
+Another OAuth consent can return the same V5 signing key for the selected UID. Bybit's Agent Connect guide describes access-token renewal and subaccount credential retrieval as separate operations. If a token or signing credential was disclosed, revoke the affected authorization or signing key in Bybit. Keep the owner protected while Bybit confirms reissuance for the existing AI subaccount. [Bybit OAuth guide](https://www.bybit.com/en/learn/ai-subaccount/agent-connect) · [Bybit Support](https://www.bybit.com/en/help-center/s/webform)
 
-Once Bybit confirms reissuance, select the same UID through the local OAuth flow. Reuse an active grant if its token is still private and it retrieves the replacement. Check locally that the signing credential has changed and pass the replacement to preflight.
+Once Bybit confirms reissuance, select the same UID through the local OAuth flow. Reuse an active grant if its token is still private and it retrieves the replacement. When you have the previous owner-only record, set `MAINNET_RETIRED_CREDENTIAL_SOURCE` to its path and append `--replaces-credentials-file "$MAINNET_RETIRED_CREDENTIAL_SOURCE"` to both the preflight and the protected start commands below. The launcher compares the signing keys locally and stops before sending requests if the candidate still uses the retired key.
 
 ### Run the signed preflight
 
-The launcher passes credentials through an inherited FIFO. It checks the locally stored UID when the source includes one. The signed preflight compares the UID returned by Bybit with `--expected-uid` for every source, verifies permissions, and performs only GET requests. It works without an owner database.
+The launcher passes credentials through an inherited FIFO. It checks the locally stored UID when the source includes one. The signed preflight compares the UID returned by Bybit with `--expected-uid` for every source, verifies permissions, and performs only GET requests. It works without an owner database. Set `MAINNET_SYMBOL` to the reviewed USDT perpetual and reuse it when starting the owner.
+
+If the machine requires a proxy, set `MAINNET_PROXY_URL` to the existing local HTTP CONNECT URL and append `--proxy-url "$MAINNET_PROXY_URL"` to the preflight and start commands. The signed reads, private WebSocket and Nautilus clients then use that route with TLS verification. The option takes a loopback host and port without credentials, for example `http://127.0.0.1:7890`. For DSH Desktop's OAuth and market requests, configure `HTTPS_PROXY` in the DSH launch environment as documented by DSH and restart the Host. The two processes have separate launch configurations. [DSH network configuration](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/docs/user/guide/network-proxy.md)
 
 ```sh
 pnpm mainnet:owner preflight \
   --credentials-file "$MAINNET_CREDENTIAL_SOURCE" \
   --profile-ref mainnet-account-profile \
   --expected-uid "$MAINNET_UID" \
-  --symbol BTCUSDT
+  --symbol "${MAINNET_SYMBOL:?Set MAINNET_SYMBOL to the reviewed Bybit USDT perpetual}"
 ```
 
 After preflight, start the protected owner against the prepared database. Repeat `--symbol` for each reviewed USDT perpetual. To verify the selected account's parent UID, add `--expected-parent-uid`.
@@ -74,12 +86,12 @@ pnpm mainnet:owner start \
   --profile-ref mainnet-account-profile \
   --expected-uid "$MAINNET_UID" \
   --credentials-file "$MAINNET_CREDENTIAL_SOURCE" \
-  --symbol BTCUSDT
+  --symbol "$MAINNET_SYMBOL"
 ```
 
 A service manager that already manages credential descriptors can invoke `quant-engine-mainnet-owner` directly with `--credentials-fd`. Pass one JSON object with `environment` set to `mainnet`, the configured `profile_ref`, and the isolated `api_key` and `api_secret` fields. Close the FIFO writer after sending the frame.
 
-The owner runs signed preflight before opening the persisted account. Its JSON status stream reports generation, reconciliation revision, evidence quality, pending private events, reconnects, CPU, peak RSS and measured reconciliation latency. Use SIGTERM for graceful shutdown. A restart discards the old private-stream view and requires new evidence for the next generation.
+The owner runs signed preflight before opening the persisted account. Its JSON status stream reports generation, reconciliation revision, evidence quality, pending private events, reconnects, CPU, peak RSS and measured reconciliation latency. If a log consumer stalls, the writer keeps the latest waiting status sample and reconciliation continues. Use the capability endpoint for current status and the ledger for audit. Use SIGTERM for graceful shutdown. A restart discards the old private-stream view and requires new evidence for the next generation.
 
 ### PostgreSQL storage
 

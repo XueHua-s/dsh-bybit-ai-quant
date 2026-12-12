@@ -5,6 +5,7 @@ import json
 import os
 import sys
 from collections.abc import Sequence
+from hmac import compare_digest
 from pathlib import Path
 
 from quant_execution.bybit_preflight import BybitRestEndpoint, ProfileBinding
@@ -20,6 +21,10 @@ from .credential_encryption import open_document, seal_document
 from .credential_files import publish_document, read_document, record_lock
 
 
+class _RetiredSigningKey(ValueError):
+    """The replacement selection still contains the retired API key."""
+
+
 def _mainnet_frame(profile_ref: str, api_key: object, api_secret: object) -> bytes:
     frame = json.dumps(
         {"environment": "mainnet", "profile_ref": profile_ref, "api_key": api_key, "api_secret": api_secret},
@@ -29,16 +34,28 @@ def _mainnet_frame(profile_ref: str, api_key: object, api_secret: object) -> byt
     return frame
 
 
-def _credential_frame(args: argparse.Namespace) -> bytes:
-    path = args.credentials_file.expanduser()
+def _read_mainnet_credential(path: Path, expected_uid: str, profile_ref: str) -> tuple[str, bytes]:
+    path = path.expanduser()
     source = open_document(
         read_document(path).payload, purpose="bybit-credentials", environment="live", storage_path=path
     )
     if source.get("env") != "live":
         raise ValueError("Mainnet credential source required")
-    if "sub_member_id" in source and str(source["sub_member_id"]) != args.expected_uid:
+    if "sub_member_id" in source and str(source["sub_member_id"]) != expected_uid:
         raise ValueError("credential source does not match the bound subaccount")
-    return _mainnet_frame(args.profile_ref, source.get("apiKey"), source.get("apiSecret"))
+    api_key = source.get("apiKey")
+    if not isinstance(api_key, str):
+        raise TypeError("Mainnet signing key required")
+    return api_key, _mainnet_frame(profile_ref, api_key, source.get("apiSecret"))
+
+
+def _credential_frame(args: argparse.Namespace, *, retired_path: Path | None = None) -> bytes:
+    api_key, frame = _read_mainnet_credential(args.credentials_file, args.expected_uid, args.profile_ref)
+    if retired_path is not None:
+        retired_key = _read_mainnet_credential(retired_path, args.expected_uid, args.profile_ref)[0]
+        if compare_digest(api_key.encode(), retired_key.encode()):
+            raise _RetiredSigningKey
+    return frame
 
 
 def _link_dsh(args: argparse.Namespace) -> None:
@@ -93,6 +110,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         command.add_argument("--credentials-file", type=Path, required=True, help="owner-only live credential source")
     for command in (preflight, start):
         add_mainnet_binding_arguments(command)
+        command.add_argument(
+            "--replaces-credentials-file", type=Path, help="owner-only retired Mainnet credential record for comparison"
+        )
     add_mainnet_owner_arguments(start)
     start.add_argument("--control-policy-file", type=Path, help="owner-only operator policy")
     args = parser.parse_args(argv)
@@ -101,7 +121,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.command == "link-dsh":
             _link_dsh(args)
             return
-        frame = _credential_frame(args)
+        frame = _credential_frame(args, retired_path=args.replaces_credentials_file)
         frames = [("--credentials-fd", frame)]
         module = "quant_engine.bybit_mainnet_bootstrap"
         if args.command == "start":
@@ -109,7 +129,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             if args.control_policy_file is not None:
                 frames.append(("--control-policy-fd", read_private_file(args.control_policy_file.expanduser(), 16_384)))
 
-        launcher_fields = {"command", "credentials_file", "control_policy_file", "symbol"}
+        launcher_fields = {"command", "credentials_file", "replaces_credentials_file", "control_policy_file", "symbol"}
         arguments = [
             f"--{name.replace('_', '-')}={value}"
             for name, value in vars(args).items()
@@ -117,6 +137,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         ]
         arguments.extend(f"--symbol={symbol}" for symbol in args.symbol)
         exec_with_private_frames(module, arguments, frames)
+    except _RetiredSigningKey:
+        parser.exit(2, "Mainnet launcher refused the retired Bybit signing key.\n")
     except (OSError, TypeError, ValueError, RecursionError, KeyboardInterrupt):
         parser.exit(2, "Mainnet launcher rejected the local credential source or launch arguments.\n")
 

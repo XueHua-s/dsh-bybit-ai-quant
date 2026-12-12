@@ -7,12 +7,12 @@
 | Attribute | Value |
 |---|---|
 | **Feature** | DSH Autonomous Mainnet Agent |
-| **Date** | 2026-12-08 |
+| **Date** | 2026-12-12 |
 | **Author** | Codex |
 | **BRAINSTORM** | `sdd/features/BRAINSTORM_DSH_AUTONOMOUS_MAINNET_AGENT.md` |
 | **DEFINE** | `sdd/features/DEFINE_DSH_AUTONOMOUS_MAINNET_AGENT.md` |
 | **DESIGN** | `sdd/features/DESIGN_DSH_AUTONOMOUS_MAINNET_AGENT.md` |
-| **Status** | Bundle 1.8.3 and engine 0.5.3 passed isolated OAuth, owner and workspace verification. Current signed Mainnet verification awaits a replacement OAuth signing credential. The first real order, fill and recovery are pending local user acceptance. [OAuth acceptance](BUILD_REPORT_DSH_BYBIT_AUTHORIZATION.md#2026-12-09-本机-oauth-与主网交接) |
+| **Status** | Desktop retains Bundle 1.8.3. The separate native download pairs engine 0.5.4 with execution 0.1.1. Current signed preflight and private reconciliation await a replacement signing key selected locally. Real order, fill, restart and unattended operation remain pending. [Local package and acceptance evidence](ACCEPTANCE_1_8_3_2026-12-12.md) |
 
 ---
 
@@ -234,6 +234,8 @@ N/A. The real Mainnet acceptance is a separate user-operated financial handoff a
 | AT-009 | Graceful shutdown and runtime monitoring remain covered | Pass | Focused owner lifecycle and observation tests |
 | AT-010 | Bundle lifecycle preserves state | Pass | Official Plugin Manager lifecycle smoke with synthetic records |
 | AT-011 | Real Mainnet order only follows user local takeover | Pending by design | No order was sent by Codex. User-operated venue order, fill, reduce-only close and post-fill recovery receipts remain outstanding. |
+| AT-012 | A full CLI output pipe does not interrupt protection, reconciliation or graceful shutdown | Pass | The subprocess began with a saturated unread pipe, advanced two revisions through the capability API, and exited on SIGTERM. The ledger stayed protected and contained no commands. |
+| AT-013 | An explicit local proxy applies to pinned Mainnet HTTPS and WebSockets | Pass for public and handshake checks | Offline route and configuration tests, anonymous Bybit REST and private handshake, and Nautilus public HTTPS and WebSocket checks all passed. Signed reconciliation remains pending. |
 | Gate | Read-only Mainnet owner preflight and protected startup | Historical pass | Signed GETs confirmed the intended subaccount, exact approved Unified-account scope, positive USDT margin, cross account mode, empty order and position books, no outside exposure and valid perpetual rules. The owner completed repeated private-stream reconciliation while protected and shut down cleanly after SIGTERM. The current gate requires the replacement signing pair. |
 
 ---
@@ -294,6 +296,23 @@ Resolved Mainnet permission drift. Bybit retains `Derivatives.DerivativesTrade` 
 - [x] Isolated Mainnet acceptance database migrated to Alembic head and backed up
 
 Mainnet scheduling stays disabled while signed verification and the user-operated order, exit and recovery receipts are pending.
+
+### Mainnet runtime and network checks on 2026-12-09
+
+The first full offline regression exited 1 with 1,236 passes and 83 skips after an isolated Mainnet receipt GET timed out. With a paused reader, the same owner stalled at a JSON status pipe write. Draining the pipe restored the HTTP response. The writer now carries at most one pending observation while the owner continues processing. The full gate after that fix exited 0 with 1,238 passes and 83 skips. The later proxy changes are recorded below. [Design](../features/DESIGN_DSH_AUTONOMOUS_MAINNET_AGENT.md#observability)
+
+| Command or check | Exit and evidence |
+| --- | --- |
+| `NX_DAEMON=false pnpm run verify` and `BYBIT_QUANT_TESTNET_HOST_PROBE=1 UV_OFFLINE=1 caffeinate -i uv run --project python --locked --offline pytest -q --tb=short --disable-warnings` | 0 for the status-writer changes. The new saturation fixture starts with an unread full pipe and checks the latest capability status, graceful exit, socket cleanup and protected ledger. |
+| `UV_OFFLINE=1 uv run --project python --locked --offline --no-sync pytest -q --tb=short --disable-warnings` with `test_bybit_mainnet_proxy.py`, `test_market_data.py`, `test_bybit_order_mapper.py` and `test_bybit_read_limits.py` | 0. All 58 passed. The first targeted run found that this workspace has no pytest asyncio plugin. The final fixture uses the repository's explicit event loop pattern. |
+| `uv run --project python --locked --offline --no-sync ruff check python/packages python/apps`, `ruff format --check python/packages python/apps`, and `pyright python/packages python/apps` | 0. All 508 files formatted, zero type errors. |
+| DSH Desktop startup with the existing local proxy | Verified in the installed UI. Before the change, desktop chart requests failed and embedded Node returned a direct connection failure. With one `HTTPS_PROXY` setting in the owner-only DSH Home configuration, the restarted Bundle 1.8.3 showed live public quotes and 180 candles. The managed Profile patch, credential vault and 11 Bybit state files matched the upgrade backup. [Official DSH proxy configuration](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/docs/user/guide/network-proxy.md) |
+| Credential-free probe of the current Python transport and Nautilus 1.231.0 | 0. The exact pinned Bybit ticker GET returned code 0. The engine private WebSocket upgraded before authentication. Nautilus obtained the public instrument and opened the public WebSocket. Approved private and trade endpoints accepted unauthenticated upgrade through the same proxy. Direct attempts timed out. |
+| `uv build --project python --offline --package bybit-quant-engine --wheel` and `uv build --project python --offline --package bybit-quant-execution --wheel` with separate output, plus Gitleaks of the unpacked wheels | 0. The wheel modules match the working tree. Engine 0.5.3 SHA-256 `f3a263d8a74b3ddd45392e0c724b882fbbe6719119bf37cf4e994005251da69c`. Execution 0.1.0 SHA-256 `d0132036a7c09e11f39659461e2c9e28423ad34a61d1ee65b762ca417ec187e5`. |
+| `pnpm run security:secrets`, Gitleaks over the patch and new files, `uv lock --project python --check --offline`, `git diff --check` | 0. No leaks found. The dependency pins are unchanged. The SBOMs include Bundle 1.8.3, engine 0.5.3 and execution 0.1.0. |
+| `UV_PROJECT_ENVIRONMENT=<private scratch venv> pnpm run security:deps` | 0. npm and Python audits reported no known vulnerabilities in their scan scope. The Python audit skipped six editable workspace packages. |
+
+The dashboard still offers **Connect with Bybit OAuth**. Its legacy vault does not have a refresh token, and the other saved OAuth access records have expired without usable refresh. The native launcher can reject the retired signing key before opening any signed connection. Current signed balance, private reconciliation and a real order stay pending. The operator ledger remains at 0035 and contains zero execution commands, command events and strategy requests. [OAuth recovery](../../docs/runbooks/mainnet-reconciliation-owner.md#resume-oauth-after-a-signing-credential-is-disclosed)
 
 ### Bundle 1.8.2 and engine 0.5.2 verification on 2026-12-08
 

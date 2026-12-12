@@ -19,6 +19,7 @@ from nautilus_trader.adapters.bybit.config import (
 from nautilus_trader.core.nautilus_pyo3 import BybitEnvironment, BybitProductType
 
 from .bybit_preflight import BybitRestEndpoint, ProfileBinding
+from .bybit_proxy import mainnet_proxy_url
 
 _PROFILE_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}\Z")
 
@@ -97,13 +98,16 @@ def build_testnet_linear_configs(
     return NativeBybitConfigs(replace(configs.data, api_key="", api_secret=""), configs.execution)
 
 
-def build_mainnet_linear_configs(binding: ProfileBinding, credentials: BybitCredentialMaterial) -> NativeBybitConfigs:
+def build_mainnet_linear_configs(
+    binding: ProfileBinding, credentials: BybitCredentialMaterial, *, proxy_url: str | None = None
+) -> NativeBybitConfigs:
     """Build only from the separately verified Mainnet account binding and isolated credential."""
     if not isinstance(binding, ProfileBinding) or not BybitRestEndpoint.MAINNET.matches(binding):
         raise ValueError("native Mainnet account binding is required")
     if not isinstance(credentials, BybitCredentialMaterial):
         raise TypeError("trusted credential material is required")
-    return _linear_configs(BybitEnvironment.MAINNET, credentials)
+    proxy = mainnet_proxy_url(proxy_url) if proxy_url is not None else None
+    return _linear_configs(BybitEnvironment.MAINNET, credentials, proxy_url=proxy)
 
 
 def build_demo_linear_configs(binding: ProfileBinding, credentials: BybitCredentialMaterial) -> NativeBybitConfigs:
@@ -114,12 +118,15 @@ def build_demo_linear_configs(binding: ProfileBinding, credentials: BybitCredent
     return _linear_configs(BybitEnvironment.DEMO, credentials)
 
 
-def _linear_configs(environment: BybitEnvironment, credentials: BybitCredentialMaterial) -> NativeBybitConfigs:
+def _linear_configs(
+    environment: BybitEnvironment, credentials: BybitCredentialMaterial, *, proxy_url: str | None = None
+) -> NativeBybitConfigs:
     common = {
         "api_key": credentials.api_key,
         "api_secret": credentials.api_secret,
         "environment": environment,
         "product_types": (BybitProductType.LINEAR,),
+        "proxy_url": proxy_url,
     }
     # The strategies consume scoped instrument definitions and live prices. The unused
     # global status seed can delay all subscriptions past the native startup window.

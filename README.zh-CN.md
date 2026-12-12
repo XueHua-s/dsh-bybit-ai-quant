@@ -6,13 +6,17 @@ Demo 面板连接自己的账户进程。打开「Bybit → 风控管理」，�
 
 六项中英文技能涵盖研究、回测、组合风险、市场分析、仓库审查和运维。在 Testnet 启用 AI 研究后，打开 **Bybit → AI 研究团队 → 仓库来源取证**，粘贴已收录的 GitHub 文件链接，点 **核对来源**。面板显示选中的提交和文件、每项摘要是否匹配、实际展示的摘录，以及每份许可各自的核验结果。以 TradingAgents 的论点审查为例，可以粘贴固定提交的文件链接，也可以指定版本 `1.0.1` 和路径 `specs/skills/thesis-review/SKILL.md`。聊天工具 `quant_get_research_reference` 使用同一个读取器，`reference.evidenceSummary` 返回所选源码和相关文件的结果。索引覆盖 14 个仓库和 26 个快照。固定的 Qwen3-4B 普通对话实测中，四道正例均未给出完整有据的回答。需要引用源码时，可在面板逐文件核对。[TradingAgents 示例](https://github.com/TauricResearch/TradingAgents/blob/121265d18d467ac717f7af99cb0d669c15d2e73c/specs/skills/thesis-review/SKILL.md) · [已审来源](docs/research/github-repository-audit.md) · [来源与对话实测](sdd/reports/ACCEPTANCE_1_7_6_2026-12-03.md)
 
-在「Bybit → AI 研究团队」中按任务 ID 打开研究，可以看到哪些角色交回了合格报告、任务停在哪一步，以及冻结提案的独立反方理由和到期价格观测。引擎 0.5.3 用样本外原生成交、现金及固定敞口基准和封存的前向模拟记录评估策略。启动 0.5.3 主网账户进程前，先备份现有数据库并应用 Alembic 迁移 `0035_mainnet_proposal_timing` 或更高版本。[策略审批](docs/runbooks/strategy-research-approval.md#record-and-approve) · [数据库备份与恢复](sdd/reports/ADR_MIGRATION_BACKUP.md)
+在「Bybit → AI 研究团队」中按任务 ID 打开研究，可以看到哪些角色交回了合格报告、任务停在哪一步，以及冻结提案的独立反方理由和到期价格观测。引擎 0.5.4 用样本外原生成交、现金及固定敞口基准和封存的前向模拟记录评估策略。启动 0.5.4 主网账户进程前，先备份现有数据库并应用 Alembic 迁移 `0035_mainnet_proposal_timing` 或更高版本。[策略审批](docs/runbooks/strategy-research-approval.md#record-and-approve) · [数据库备份与恢复](sdd/reports/ADR_MIGRATION_BACKUP.md)
 
 在四个冻结的样本外周，BTCUSDT、ETHUSDT 动态选策扣除执行成本后平均收益为 −0.895%，同期现金为 0%，同预算固定做多为 +1.722%。当前证据支持研究与模拟使用，尚未证明选策能跑赢这两个基准。可通过 `quant-engine-research selector-study-freeze` 和 `selector-study-replay` 使用封存输入复算。[逐期收益和回放条件](sdd/reports/evidence/selector-replay-1.7.2-2026-12-03.json) · [原始策略审查](sdd/reports/STRATEGY_QUALITY_REVIEW_2026-12-02.md) · [选策研究设计](sdd/features/DESIGN_CAUSAL_SELECTOR_STUDY.md)
 
 ![安装后的研究页显示一个合成任务中已接受、已尝试与未开始的角色](docs/research/research-team-zh.png)
 
 历史主网验收使用现有 OAuth 子账户完成签名读取和名义金额 16.6488 USDT 的保证金预演。Bybit 接受预演，同一请求标识对应的订单与成交均为零。该授权包含钱包划转权限，因此所有者按准入规则拒绝实盘派发。当前主网路径使用显式限额策略和授权；首笔真实订单仍须用户在本机接管并完成交接，真实交易所验收待完成。[历史验收记录](sdd/reports/ACCEPTANCE_2026-12-03.md) · [主网自主循环设计](sdd/features/DESIGN_DSH_AUTONOMOUS_MAINNET_AGENT.md)
+
+如果 Bybit 成功页显示访问令牌，只把新令牌输入本机 DSH 设置中的掩码栏。选中已核对的子账户 UID，看到「Bybit OAuth 已连接」后，再连接独立主网引擎。本机首单验收须核对已审阅合约的最小可执行数量和签名返回的可用保证金。 [主网 OAuth 与首单步骤](docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
+
+网络需要本机 HTTP 代理时，按 DSH 指南配置启动环境，让 OAuth 和公开行情走该代理。独立主网引擎通过 `--proxy-url` 为签名预检、私有对账和 Nautilus 指定同一路径。 [主网网络配置](docs/runbooks/mainnet-reconciliation-owner.md#run-the-signed-preflight)
 
 Bybit AI Quant 是运行在 DeepSeek Harness（DSH）中的 Bybit 量化插件。仓库采用 Nx + pnpm Monorepo；Python uv workspace 提供 `quant-data`、独立的只读 Testnet 行情引擎、原生 Testnet 与 Mainnet 所有者，以及可选的原生内部模拟服务。
 
@@ -343,6 +347,8 @@ uv run --project python --locked quant-engine --database "$ENGINE_DB" \
 
 ## 安装已构建的原生引擎
 
+Bundle 1.8.3 配套的引擎 0.5.4 需要 quant-execution 0.1.1 或更新版本。旧的 0.1.0 包可能缺少启动时导入的代理模块。升级时请在新环境安装同一份下载中的全部六个 wheel，并保留原环境以便回退。只安装 wheel 时，可以[直接运行主网启动器](docs/runbooks/mainnet-reconciliation-owner.md#run-from-the-verified-download)，无需 pnpm 或源码。
+
 在 Apple Silicon 上以 CPython 3.12 安装原生引擎时，上游 NautilusTrader 1.231.0 提供的预编译 wheel 适用于 macOS 26 及以上版本。macOS 15 实测会转为源码编译，并因源码包缺少 Cargo 工作区成员而失败。[发布的 wheel 元数据](https://pypi.org/pypi/nautilus-trader/1.231.0/json) · [macOS 15 安装记录](https://github.com/XueHua-s/dsh_bybit_plugin/actions/runs/47008041899/job/143918325378)
 
 校验 `SHA256SUMS` 后，在 CI 产物解压目录即可安装基础引擎，无需克隆仓库。产物包含六个 workspace wheels，以及从锁定 workspace 导出的精确公共第三方依赖和哈希。NautilusTrader 1.231.0 声明的 fsspec 2026.2.0 有已知漏洞，导出清单保留项目修复后的 2026.6.0；分开按清单与 wheels 使用 `--no-deps` 安装，避免重新解析两项冲突要求。[上游依赖声明](https://pypi.org/pypi/nautilus_trader/1.231.0/json) · [安全公告](https://osv.dev/vulnerability/PYSEC-2026-4217)
@@ -351,6 +357,7 @@ uv run --project python --locked quant-engine --database "$ENGINE_DB" \
 uv venv --python 3.12 .venv/bybit-native
 uv pip install --python .venv/bybit-native/bin/python --no-deps --require-hashes -r native-runtime-requirements.txt
 uv pip install --python .venv/bybit-native/bin/python --no-deps ./bybit_quant_*.whl
+.venv/bybit-native/bin/python -I -m quant_engine.bybit_mainnet_launcher preflight --help
 ```
 
 可用 `.venv/bybit-native/bin/quant-engine-research --help` 检查命令；安装不会启动引擎或授予交易所权限。可选 PostgreSQL、VectorBT、Qlib 研究扩展仍走前述匹配源码版本的锁定 uv workspace 开发路径；下载的依赖清单只覆盖基础运行时。

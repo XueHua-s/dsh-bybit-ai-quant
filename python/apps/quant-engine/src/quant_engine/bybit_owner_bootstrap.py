@@ -7,6 +7,7 @@ import asyncio
 import sys
 from collections.abc import Callable
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
 from quant_execution.bybit_http_provider import BybitReadOnlyProvider, UrllibReadTransport
@@ -192,7 +193,7 @@ def main(
                     args.session,
                     args.account_ref,
                     _provider(resolver, telemetry) if provider_factory is _provider else provider_factory(resolver),
-                    publish=owner_publisher(status, telemetry),
+                    publish=owner_publisher(partial(print, file=status, flush=True), telemetry),
                     interval=args.reconcile_interval,
                     stream_factory=stream_factory,
                     native_symbols=symbols,

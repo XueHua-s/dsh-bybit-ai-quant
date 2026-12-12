@@ -1,5 +1,16 @@
 # DESIGN: Native continuous internal paper
 
+## Worker cleanup probe drift on 2026-12-12
+
+Both SIGKILL cases stopped at the missing PID file, before the fixture
+killed its service or checked the worker. The test allowed 10 seconds for
+interpreter imports, native startup and, in one case, submit. The native
+startup deadline alone is 15 seconds. In `test_paper_runtime.py`, give
+fixture startup its own budget for imports and startup, then start a
+separate clock for observing a blocked call. Keep the five-second check
+after service death and all production deadlines unchanged. Fail early
+if the service exits before reporting readiness.
+
 ## Metadata
 
 | Attribute | Value |

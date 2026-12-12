@@ -4,10 +4,30 @@
 | --- | --- |
 | Feature | `DSH_AUTONOMOUS_MAINNET_AGENT` |
 | Objective | Run reviewed strategies unattended within a bounded Mainnet grant. Verify signed reads and protection before the user submits the first real order locally. |
-| Status | Bundle 1.8.3 and engine 0.5.3 passed the isolated OAuth and owner checks. Current signed preflight requires a replacement OAuth signing credential. The first real order remains for local user acceptance. |
-| Last session | 2026-12-09 |
-| Source | `codex/bybit-ai-quant-sdd`, Bundle 1.8.3, engine 0.5.3, quant-data 0.2.2 and Alembic `0035_mainnet_proposal_timing`. [Draft PR #1](https://github.com/XueHua-s/dsh_bybit_plugin/pull/1) |
+| Status | Bundle 1.8.3 remains installed. Current signed preflight, protected private reconciliation and the first user-submitted order remain pending. Keep scheduling disabled. |
+| Last session | 2026-12-12 |
+| Source | Local work on `codex/bybit-ai-quant-sdd` at `85a2dbe`, Bundle 1.8.3, engine 0.5.4, execution 0.1.1, quant-data 0.2.2 and Alembic `0035_mainnet_proposal_timing`. [Draft PR #1](https://github.com/XueHua-s/dsh_bybit_plugin/pull/1) |
 | Records | [Define](../features/DEFINE_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [Design](../features/DESIGN_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [Build](../reports/BUILD_REPORT_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [OAuth](../reports/BUILD_REPORT_DSH_BYBIT_AUTHORIZATION.md) |
+
+## Local distribution and remaining acceptance on 2026-12-12
+
+- Local ZIP SHA-256 is `779b8d3e107c14dbe009ccf63310308f399fefac61707aaa5d889bed305a241c`. DSH 0.2.2-rc.5 passed the complete disposable-Profile lifecycle. The workspace gate passed with 1,249 Python tests and 83 skips. All 81 opt-in cases passed together on a fresh retry. The remaining two SQLite parameters explicitly skip PostgreSQL ownership checks.
+- Use the [verified download](../reports/ACCEPTANCE_1_8_3_2026-12-12.md) and [wheel-only instructions](../../docs/runbooks/mainnet-reconciliation-owner.md#run-from-the-verified-download). Install all six wheels together. An older execution 0.1.0 could leave the launcher unable to import its proxy even when the operator used a direct connection. The current Desktop Profile and rollback archive were left in place.
+- No fresh local OAuth selection was detected. Confirm replacement of the retired signing key for the existing subaccount before linking. Follow the [local comparison and signed preflight](../../docs/runbooks/mainnet-reconciliation-owner.md#resume-oauth-after-a-signing-credential-is-disclosed). Browser consent alone cannot demonstrate key replacement. Keep secrets out of chat and logs.
+- At 22:47 Singapore time, the BTCUSDT minimum at the public mark was about 48.07 USDT before fees at 1×. This exceeded the acceptance budget. Recheck contract rules, signed available margin, fees, risk limits and the reviewed symbol before any user-operated first order. No symbol, leverage or grant changed. These observations were made before the Git push.
+
+## Runtime and network evidence on 2026-12-09
+
+- Connect in the open Desktop Bybit Settings panel. The Host now uses DSH's documented HTTPS proxy configuration and displays public quotes and 180 candles. Settings still offers **Connect with Bybit OAuth**. The older OAuth records are expired and no usable refresh token was found. The operator has yet to select the replacement account credential locally. [Runtime and network results](../reports/BUILD_REPORT_DSH_AUTONOMOUS_MAINNET_AGENT.md#mainnet-runtime-and-network-checks-on-2026-12-09)
+- Use `--proxy-url` with the existing local HTTP CONNECT endpoint for both native commands. The new route reached the pinned Bybit HTTPS endpoint, private WebSocket upgrade and Nautilus public clients without authentication. The native owner also reconciles and shuts down with a saturated log pipe in the isolated test. [Run the signed preflight](../../docs/runbooks/mainnet-reconciliation-owner.md#run-the-signed-preflight)
+
+## Desktop 1.8.3 and signed acceptance on 2026-12-09
+
+- The official DSH CLI replaced the product while the Desktop Host was stopped. After restart DSH reported Bundle 1.8.3 enabled and running and the dashboard opened in Mainnet. The installed manifest, patch and both entries matched the verified archive. The prior archive, credential vault, managed patch, non-product package sources and 11 Bybit state files passed preservation checks. [Desktop and OAuth checks](../reports/BUILD_REPORT_DSH_BYBIT_AUTHORIZATION.md#2026-12-09-桌面发行与主网验收)
+- A new attempt from the Desktop Settings button reached the masked access-token fallback. It was canceled locally before opening the provider page. The UI lacked a completed managed OAuth account and no fresh signed credential was found in the local sources. Browser consent still needs local UID selection and native-owner linking. [OAuth runbook](../../docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
+- The 45 focused SQLite and PostgreSQL process checks passed with the built DSH Host and Nautilus sandbox. Dependency and secret scans passed. Local commit `85a2dbe` and the workspace's Desktop relay correction are ahead of the draft's `71e3341`. [Commands and release status](../reports/BUILD_REPORT_DSH_BYBIT_AUTHORIZATION.md#2026-12-09-桌面发行与主网验收)
+- The local engine launcher accepts `--replaces-credentials-file` on preflight and protected start when the owner retains an archived record. If OAuth returned the same signing key, the launcher exits locally before the signing process can start. The current workspace passed the credential and preflight regression and built the engine wheel. [Replacement key checks](../reports/BUILD_REPORT_DSH_BYBIT_AUTHORIZATION.md#主网签名-key-在本机核验更换)
+- Public Mainnet checks at 19:15 UTC on 2026-12-08 put the BTCUSDT minimum executable size at about 47.64 USDT before fees under the 1× risk calculation. Any alternate contract needs separate review of size and fees against signed available margin. This price check granted no authority. The SQLite ledger passed integrity and has zero commands, command events and strategy requests.
 
 ## Mainnet OAuth handoff on 2026-12-09
 
@@ -33,33 +53,22 @@
 
 ## Earlier 1.8.0 verification on 2026-12-07
 
-- `pnpm run verify` exited 0. The workspace passed build, formatting, lint, source type checks, Bundle metadata, SDK and unit checks.
-- The full offline Python suite exited 0 with 1,219 passes and 86 skips. Upstream dependencies emitted deprecation warnings.
-- The isolated Python owner/Host process subset exited 0 with 6 passing and 4 PostgreSQL cases skipped. A separate disposable PostgreSQL 17 run covered the migration CLI and the Mainnet proposal process tests. All 20 passed after fixing a stale expected Alembic head in the PostgreSQL test. The SQLite built-Host probe also passes after extending only its synthetic grant lifetime for contended CI startup.
-- The packed 1.8.0 candidate passed install, upgrade, reject-and-restore, downgrade and removal through the official DSH 0.2.2-rc.5 Plugin Manager in disposable Profiles. Fixture credentials, OAuth bindings and trading records survived. The desktop Profile was then upgraded to 1.8.0 through the same official Plugin Manager flow.
-- `pnpm run security:secrets`, `pnpm run security:deps` and `git diff --check` exited 0. Dependency scanners found no known vulnerabilities in their scan scope. The Python scan skips editable workspace distributions.
-- The CI artifact builder produced the candidate Bundle, six engine and workspace wheels, both SBOMs, a manifest and pinned runtime requirements. `shasum -a 256 -c SHA256SUMS` verified all 11 entries.
-- The rebuilt engine wheel includes `quant-engine-mainnet-order`. Eleven isolated SQLite/PostgreSQL and built-Host process cases passed. The operator CLI requires typed confirmation for submission and can recover the same filled receipt after owner restart. [Local order and receipt commands](../../docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
-- Bilingual README instructions point to the Mainnet OAuth workflow. The local terminal retrieves and encrypts the selected account's V5 signing pair for the native owner. The DSH-managed dashboard grant is kept separately.
-- The standalone CLI now accepts a valid access token when the response has no refresh token. Eleven OAuth fixture scenarios passed, including protected storage and expiry. The rebuilt archive passed the official Plugin Manager lifecycle and all artifact digests matched.
-- Browser consent completed on the Mainnet standalone CLI. The existing AI subaccount was selected and the V5 credentials encrypted in an owner-only local source. After the user-authorized scope update, signed `GET /v5/user/query-api` contained only `ContractTrade.Order`, `ContractTrade.Position` and `Derivatives.DerivativesTrade`. The historical read-only preflight passed for the operator-bound account and `BTCUSDT` with positive USDT margin, zero positions and zero orders.
-- On 2026-12-07, Bybit accepted both the existing OAuth grant and a separate authorization completed through a new browser callback. Both read-only lookups returned the same V5 signing key, which matched an earlier disclosure. The user confirmed that their account workflow is OAuth-only. Bybit's published OAuth guide describes account lookup and token renewal. Reissuance for the same AI subaccount needs confirmation from Bybit. Resume signed preflight when OAuth returns a replacement and verify its UID and exact scopes. [OAuth recovery](../../docs/runbooks/mainnet-reconciliation-owner.md#resume-oauth-after-a-signing-credential-is-disclosed)
-- The launcher and preflight pytest targets passed 33 fixture tests, including encrypted OAuth input and mismatch rejection.
-- The protected owner completed repeated private-stream reconciliations, exposed a healthy capability-authenticated status, and shut down on SIGTERM with protected state and a removed status socket. No order, control or proposal capability was configured for this observation run.
-- The operator database `~/.bybit-quant-mainnet/mainnet-owner.sqlite` was created with mode `0600`, backed up, migrated by `pnpm db:upgrade` to Alembic head `0033_mainnet_revision_audit`, and verified with SQLite integrity checks. No credential or order data was written.
+- Workspace, offline Python, security, Bundle lifecycle and installed operator CLI checks passed. The operator command requires typed confirmation and recovers the original filled receipt in sandbox. [Prior command evidence](../reports/BUILD_REPORT_DSH_AUTONOMOUS_MAINNET_AGENT.md) · [Operator handoff](../../docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
+- The earlier signed preflight accepted exactly `ContractTrade.Order`, `ContractTrade.Position` and `Derivatives.DerivativesTrade` after the user-authorized scope update. The account had positive USDT margin and zero positions and orders. With observation authority only, the protected owner reconciled over its private stream and shut down on SIGTERM.
+- A new browser callback retrieved the same retired V5 signing key. Resume signed verification after Bybit reissues the V5 pair for the existing AI subaccount. [OAuth recovery](../../docs/runbooks/mainnet-reconciliation-owner.md#resume-oauth-after-a-signing-credential-is-disclosed)
 
 ## Acceptance remaining
 
 1. Retrieve a replacement V5 signing credential through the existing AI subaccount's OAuth connection. Use local DSH Settings and `pnpm mainnet:owner link-dsh` to provision the native owner. Keep `aiBackgroundLoopEnabled: false` during signed GET-only preflight and protected startup. [OAuth recovery and preflight](../../docs/runbooks/mainnet-reconciliation-owner.md#resume-oauth-after-a-signing-credential-is-disclosed)
 2. Verify that the reviewed symbol's minimum executable order fits the signed available margin and policy limits before activation. The local operator matches the first order's stable request ID to venue acceptance and fill, approves the reduce-only exit, then restarts the owner and verifies receipt and signed-book recovery.
-3. The existing draft PR tracks source and the verified candidate download. Blocking CI and the artifact job passed. [Draft PR](https://github.com/XueHua-s/dsh_bybit_plugin/pull/1)
+3. The draft PR currently tracks the prior verified Bundle 1.8.2 download. Blocking CI and the artifact job passed for that version. The 1.8.3 Desktop candidate is built locally. Refresh the draft's CI and artifact evidence when the requested acceptance is complete and the branch is pushed. [Draft PR](https://github.com/XueHua-s/dsh_bybit_plugin/pull/1)
 
 ## Operational details
 
 - Historical `permissions_unknown_or_excessive` responses came from the earlier OAuth grant with wallet scopes. The earlier signed check accepted the exact reviewed Unified-account combination after the authorized scope update. The repaired loopback 403 remains covered by regression tests.
 - Recovery reconciles the original request in the new generation. A fresh grant is needed to resume trading after a generation change or expiry.
-- The DSH desktop upgrade uses `install_bundle` and its documented replacement sequence. Preserve user state and use the supported configuration surface for observation. [Upgrade runbook](../../docs/runbooks/dsh-bundle-upgrade.md)
-- Keep the 1.8.1 rollback archive and pre-upgrade private desktop Profile snapshot for the rollback window. The Build report records the 1.8.1 and 1.8.2 Bundle digests.
+- Use `install_bundle` while the desktop Plugin Manager is available. The stopped desktop Host can also be upgraded with the official DSH CLI. Preserve user state and use the supported configuration surface for observation. [Upgrade runbook](../../docs/runbooks/dsh-bundle-upgrade.md)
+- Keep the 1.8.2 rollback archive and pre-upgrade private desktop Profile snapshot for the rollback window. The Build reports record the 1.8.2 and 1.8.3 Bundle digests.
 
 ## Resume
 

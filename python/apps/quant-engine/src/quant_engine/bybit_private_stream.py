@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 from dataclasses import dataclass
+from functools import partial
 from time import time_ns
 from typing import cast
 
@@ -29,8 +30,8 @@ _ENDPOINTS = {
 _TOPICS = ("order.linear", "execution.linear")
 
 
-async def _connect(url: str) -> WebSocketConnection:
-    return await connect_bybit_websocket(url, _ENDPOINTS.values(), mode="private")
+async def _connect(url: str, *, proxy_url: str | None = None) -> WebSocketConnection:
+    return await connect_bybit_websocket(url, _ENDPOINTS.values(), mode="private", proxy_url=proxy_url)
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,7 @@ class BybitPrivateStream:
         provider: BybitReconciliationReader,
         *,
         connector: Connector | None = None,
+        proxy_url: str | None = None,
         capacity: int = 256,
         heartbeat_seconds: float = 20,
         io_timeout: float = 5,
@@ -63,7 +65,7 @@ class BybitPrivateStream:
         self._session = session
         self._endpoint = _ENDPOINTS[session.binding().environment]
         self._provider = provider
-        self._connector = _connect if connector is None else connector
+        self._connector = partial(_connect, proxy_url=proxy_url) if connector is None else connector
         self._capacity = capacity
         self._heartbeat = heartbeat_seconds
         self._timeout = io_timeout

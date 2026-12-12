@@ -136,6 +136,7 @@ def _owner(
     *,
     telemetry_port: int | None = None,
     flags: Path | None = None,
+    stdout: int = subprocess.PIPE,
 ) -> Iterator[subprocess.Popen[bytes]]:
     postgres = isinstance(database, str)
     if flags is None:
@@ -200,7 +201,7 @@ def _owner(
             ],
             pass_fds=tuple(inherited),
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
+            stdout=stdout,
             stderr=subprocess.PIPE,
             env={**_process_environment(postgres), _FIXTURE_DIRECTORY: str(flags)},
             bufsize=0,

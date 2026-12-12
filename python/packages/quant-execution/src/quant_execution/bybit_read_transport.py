@@ -14,6 +14,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from .bybit_klines import KLINE_PATH
 from .bybit_preflight import BybitRestEndpoint, ProfileBinding, ProviderUnavailable
+from .bybit_proxy import MainnetProxyHttpsHandler
 from .bybit_read_limits import BybitReadLimits
 from .bybit_report_reader import parse_v5_result
 from .bybit_risk_reference import (
@@ -98,7 +99,11 @@ class UrllibReadTransport:
     """Bounded HTTPS GET transport with exact host and redirect denial."""
 
     def __init__(
-        self, max_response_bytes: int = _MAX_RESPONSE_BYTES, *, endpoint: BybitRestEndpoint = BybitRestEndpoint.TESTNET
+        self,
+        max_response_bytes: int = _MAX_RESPONSE_BYTES,
+        *,
+        endpoint: BybitRestEndpoint = BybitRestEndpoint.TESTNET,
+        proxy_url: str | None = None,
     ) -> None:
         if not 1_024 <= max_response_bytes <= 10_000_000:
             raise ValueError("invalid response cap")
@@ -107,11 +112,14 @@ class UrllibReadTransport:
         self._origin = urlsplit(endpoint.value).netloc
         self._max_response_bytes = max_response_bytes
         self._limits = BybitReadLimits(endpoint)
-        self._opener = (
-            build_opener(ProxyHandler({}), _NoRedirect)
-            if endpoint is BybitRestEndpoint.DEMO
-            else build_opener(_NoRedirect)
-        )
+        if proxy_url is not None:
+            if endpoint is not BybitRestEndpoint.MAINNET:
+                raise ValueError("Explicit Bybit proxy requires Mainnet")
+            self._opener = build_opener(ProxyHandler({}), MainnetProxyHttpsHandler(proxy_url), _NoRedirect)
+        elif endpoint is BybitRestEndpoint.DEMO:
+            self._opener = build_opener(ProxyHandler({}), _NoRedirect)
+        else:
+            self._opener = build_opener(_NoRedirect)
 
     def get(
         self,

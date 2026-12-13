@@ -177,7 +177,7 @@ try {
   const tokenInput = oauth.inspect().find((element) => element.props.id === 'bq-bybit-access-token')
   assert.equal(tokenInput?.props.type, 'password')
   assert.equal(tokenInput?.props.name, undefined)
-  const manual = oauth.inspect().find((element) => element.type === 'form')
+  const manual = oauth.inspect().filter((element) => element.type === 'form')[1]
   assert.ok(manual && typeof manual.props.onSubmit === 'function')
   assert.equal(manual.props.method, 'post')
   let reset = false
@@ -234,6 +234,48 @@ try {
   console.log('ok settings dashboard: Bybit consent link, explicit account selection and recovery after Host restart')
 } finally {
   oauth.unmount()
+  globalThis.fetch = originalFetch
+}
+
+const codePanel = browserStatusHarness((runtime) => {
+  const Panel = bybitOAuthSettings(runtime)
+  return () => Panel({ env: 'testnet', t, onAuthorized: () => assert.fail('unexpected grant') })
+}, enSettings.settingsOAuthConnect)
+try {
+  codePanel.requests[0]!.respond({ connected: false })
+  await codePanel.settle()
+  codePanel.check()
+  codePanel.requests[1]!.respond({ attempt, stage: 'enter_token', url: 'https://testnet.bybit.com/oauth' })
+  await codePanel.settle()
+  const input = codePanel.inspect().find((el) => el.type === 'input')
+  assert.equal(input?.props.type, 'password')
+  assert.equal(input?.props.name, undefined)
+  assert.equal(input?.props.maxLength, 2048)
+  assert.equal(input?.props.id, 'bq-bybit-authorization-code')
+  const form = codePanel.inspect().find((el) => el.type === 'form')
+  assert.ok(form && typeof form.props.onSubmit === 'function')
+  let cleared = false
+  form.props.onSubmit({
+    preventDefault() {},
+    currentTarget: {
+      elements: { namedItem: (key: string) => (key === input?.props.id ? { value: ' fixture-code ' } : null) },
+      reset() {
+        cleared = true
+      },
+    },
+  })
+  assert.ok(cleared)
+  const request = codePanel.requests[2]!
+  assert.equal(request.input, BYBIT_CONNECT_PATH)
+  assert.equal(request.init.method, 'POST')
+  assert.deepEqual(JSON.parse(String(request.init.body)), { action: 'submit_code', attempt, code: 'fixture-code' })
+  request.respond({ attempt, stage: 'failed', reason: 'code_exchange' })
+  await codePanel.settle()
+  assert.ok(codePanel.summary().includes(enSettings.settingsOAuthExchangeFailed))
+  assert.ok(!codePanel.summary().includes('fixture-code'))
+  assert.ok(!codePanel.inspect().some((el) => el.type === 'input'))
+} finally {
+  codePanel.unmount()
   globalThis.fetch = originalFetch
 }
 

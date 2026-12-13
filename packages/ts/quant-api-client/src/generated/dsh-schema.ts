@@ -178,6 +178,9 @@ export const schema = {
           },
           {
             "$ref": "#/components/schemas/DshConnectSubmitToken"
+          },
+          {
+            "$ref": "#/components/schemas/DshConnectSubmitCode"
           }
         ],
         "title": "DshConnectAction"
@@ -249,6 +252,36 @@ export const schema = {
           "id"
         ],
         "title": "DshConnectSelect",
+        "type": "object"
+      },
+      "DshConnectSubmitCode": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "submit_code",
+            "title": "Action",
+            "type": "string"
+          },
+          "attempt": {
+            "pattern": "^[a-zA-Z0-9_-]{32}$",
+            "title": "Attempt",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^[!-~]+$",
+            "title": "Code",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "action",
+          "attempt",
+          "code"
+        ],
+        "title": "DshConnectSubmitCode",
         "type": "object"
       },
       "DshConnectSubmitToken": {
@@ -376,6 +409,9 @@ export const schema = {
           },
           {
             "$ref": "#/components/schemas/DshOAuthAccounts"
+          },
+          {
+            "$ref": "#/components/schemas/DshOAuthFailure"
           }
         ]
       },
@@ -410,6 +446,42 @@ export const schema = {
         "title": "DshOAuthBrowser",
         "type": "object"
       },
+      "DshOAuthFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "pattern": "^[a-zA-Z0-9_-]{32}$",
+            "title": "Attempt",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "code_exchange",
+                  "account_list"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stage": {
+            "const": "failed",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt",
+          "stage"
+        ],
+        "title": "DshOAuthFailure",
+        "type": "object"
+      },
       "DshOAuthState": {
         "additionalProperties": false,
         "properties": {
@@ -424,8 +496,7 @@ export const schema = {
               "authorizing",
               "cancelling",
               "authorized",
-              "cancelled",
-              "failed"
+              "cancelled"
             ],
             "title": "Stage",
             "type": "string"

@@ -48,13 +48,29 @@ class DshConnectSubmitToken(_Contract):
     ]
 
 
-class DshConnectAction(RootModel[DshConnectBegin | DshConnectSelect | DshConnectCancel | DshConnectSubmitToken]):
+class DshConnectSubmitCode(_Contract):
+    action: Literal["submit_code"]
+    attempt: _Attempt
+    code: Annotated[
+        str, Field(min_length=1, max_length=2048, pattern=r"^[!-~]+$", json_schema_extra={"writeOnly": True})
+    ]
+
+
+class DshConnectAction(
+    RootModel[DshConnectBegin | DshConnectSelect | DshConnectCancel | DshConnectSubmitToken | DshConnectSubmitCode]
+):
     pass
 
 
 class DshOAuthState(_Contract):
     attempt: _Attempt
-    stage: Literal["waiting", "authorizing", "cancelling", "authorized", "cancelled", "failed"]
+    stage: Literal["waiting", "authorizing", "cancelling", "authorized", "cancelled"]
+
+
+class DshOAuthFailure(_Contract):
+    attempt: _Attempt
+    stage: Literal["failed"]
+    reason: Literal["code_exchange", "account_list"] | None = None
 
 
 class DshOAuthBrowser(_Contract):
@@ -74,7 +90,7 @@ class DshOAuthAccounts(_Contract):
     accounts: Annotated[list[DshOAuthAccount], Field(max_length=5)]
 
 
-type DshOAuthAttempt = DshOAuthState | DshOAuthBrowser | DshOAuthAccounts
+type DshOAuthAttempt = DshOAuthState | DshOAuthBrowser | DshOAuthAccounts | DshOAuthFailure
 
 
 class DshOAuthStatus(_Contract):

@@ -12,7 +12,9 @@ import type { HostRuntime } from './host-runtime.js'
 import { dashboardOriginAllowed, localDashboardOriginAllowed } from './lib/dashboard-origin.js'
 import {
   BYBIT_LOCAL_OAUTH_METHOD,
+  BybitAuthorizationFailure,
   bybitAuthorizationKey,
+  manualCodeAnswer,
   readManagedBybitAccount,
   registerBybitAuthorization,
   type BybitAuthorizationService,
@@ -142,8 +144,12 @@ function beginAttempt(service: BybitAuthorizationService, env: OAuthEnvironment,
     .then(({ status }) => {
       attempt.step = { stage: status }
     })
-    .catch(() => {
-      attempt.step = { stage: signal.aborted ? 'cancelled' : 'failed' }
+    .catch((error: unknown) => {
+      attempt.step = signal.aborted
+        ? { stage: 'cancelled' }
+        : error instanceof BybitAuthorizationFailure
+          ? { stage: 'failed', reason: error.reason }
+          : { stage: 'failed' }
     })
     .finally(() => {
       clearTimeout(timeout)
@@ -264,18 +270,18 @@ export function registerBybitOAuthPanel({ ctx, settings }: HostRuntime): void {
               }
               return reply(attempt)
             }
-            if (action.action === 'submit_token') {
+            if (action.action === 'submit_token' || action.action === 'submit_code') {
               if (path !== BYBIT_CONNECT_PATH || !localDashboardOriginAllowed(request, url))
                 return json({ code: 'forbidden' }, 403)
               if (
                 attempt.step.stage !== 'enter_token' ||
                 attempt.answer === undefined ||
                 attempt.controller.signal.aborted ||
-                !bybitSecret(action.token, 4096)
+                !(action.action === 'submit_code' ? bybitSecret(action.code, 2048) : bybitSecret(action.token, 4096))
               ) {
                 return json({ code: 'invalid_arguments' }, 422)
               }
-              attempt.answer(action.token)
+              attempt.answer(action.action === 'submit_code' ? manualCodeAnswer(action.code) : action.token)
               return reply(attempt)
             }
             if (attempt.selected !== undefined) {

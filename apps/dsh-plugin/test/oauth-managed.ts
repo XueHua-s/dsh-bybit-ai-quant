@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -182,6 +183,8 @@ let keyPermissions: Record<string, unknown> = { ContractTrade: ['Order', 'Positi
 let availableBalance = '0'
 let bearer = 'Bearer managed-access-fixture'
 let accountLookupDenied = false
+let expectedChallenge: string | null = null
+let rejectCode = false
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input))
   if (url.origin === 'https://api-testnet.bybit.com') {
@@ -211,8 +214,19 @@ globalThis.fetch = async (input, init) => {
   if (url.pathname.endsWith('/access_token')) {
     assert.equal(init?.method, 'POST')
     const body = new URLSearchParams(String(init?.body))
-    assert.equal(body.get('code'), 'managed-code-fixture')
+    assert.equal(body.get('client_id'), 'ai-agent')
+    assert.equal(body.get('code'), expectedChallenge ? 'manual-code-fixture' : 'managed-code-fixture')
     assert.ok(body.get('code_verifier'))
+    assert.equal(new Headers(init?.headers).has('authorization'), false)
+    if (expectedChallenge) {
+      assert.equal(
+        createHash('sha256')
+          .update(body.get('code_verifier') ?? '')
+          .digest('base64url'),
+        expectedChallenge,
+      )
+    }
+    if (rejectCode) return Response.json({ ret_code: 50000, ret_msg: 'upstream-private-fixture' })
     return envelope({ access_token: 'managed-access-fixture' })
   }
   assert.equal(new Headers(init?.headers).get('authorization'), bearer)
@@ -265,6 +279,52 @@ try {
   ])
   assert.equal(readFileSync(source, 'utf8'), legacy)
 
+  for (const refused of [false, true]) {
+    const grant = records.get(oauthKey)
+    const link = (await (await panel('', { action: 'begin' })).json()) as BybitAuthorizationAttempt
+    const input = await waitFor(link.attempt, 'enter_token')
+    assert.ok(input.stage === 'enter_token')
+    expectedChallenge = new URL(input.url).searchParams.get('code_challenge')
+    assert.ok(expectedChallenge)
+    rejectCode = refused
+    const answer = { action: 'submit_code', attempt: link.attempt, code: 'manual-code-fixture' }
+    const sent = outbound.length
+    assert.equal((await panel('', answer, 'https://foreign.invalid', true, true)).status, 403)
+    assert.equal((await panel('', answer, null, false, true)).status, 403)
+    assert.equal((await panel('', answer)).status, 403)
+    for (const code of ['', 'bad\ncode', 'x'.repeat(2049)]) {
+      assert.equal((await panel('', { ...answer, code }, null, true, true)).status, 422)
+    }
+    assert.equal((await panel('', { ...answer, token: 'unexpected' }, null, true, true)).status, 422)
+    assert.equal((await panel('', { ...answer, attempt: attempt.attempt }, null, true, true)).status, 422)
+    assert.equal(outbound.length, sent)
+    assert.equal((await panel('', answer, null, true, true)).status, 200)
+    assert.equal((await panel('', answer, null, true, true)).status, 422)
+    if (refused) {
+      assert.deepEqual(await waitFor(link.attempt, 'failed'), {
+        attempt: link.attempt,
+        stage: 'failed',
+        reason: 'code_exchange',
+      })
+      assert.deepEqual(outbound.slice(sent), ['/oauth/v1/public/access_token'])
+      assert.equal(records.get(oauthKey), grant)
+    } else {
+      await waitFor(link.attempt, 'select_account')
+      await assert.rejects(callback(input, null), /ECONNREFUSED/u)
+      assert.equal(records.get(oauthKey), grant)
+      await panel('', { action: 'select', attempt: link.attempt, id: '42' })
+      await waitFor(link.attempt, 'authorized')
+      assert.deepEqual(outbound.slice(sent), [
+        '/oauth/v1/public/access_token',
+        '/oauth/v1/resource/restrict/ai_accounts',
+        '/oauth/v1/resource/restrict/ai_accounts?sub_member_id=42',
+      ])
+    }
+  }
+  expectedChallenge = null
+  rejectCode = false
+  const beforeToken = outbound.length
+
   const start = { action: 'begin', requestId: '2eddbd90-b214-4f75-897c-b3d8f12543ae' }
   const manual = (await (await panel('', start, null, true, true)).json()) as BybitAuthorizationAttempt
   const waiting = await waitFor(manual.attempt, 'enter_token')
@@ -276,11 +336,11 @@ try {
   assert.equal((await panel('', submit, undefined, false, true)).status, 403)
   assert.equal((await panel('', submit)).status, 403)
   assert.equal((await panel('?extra=1', submit, undefined, true, true)).status, 403)
-  for (const invalid of ['bad\ntoken', 'x'.repeat(4097), 'x'.repeat(8500)]) {
+  for (const invalid of ['bad\ntoken', 'code invalid', 'x'.repeat(4097), 'x'.repeat(8500)]) {
     assert.equal((await panel('', { ...submit, token: invalid }, undefined, true, true)).status, 422)
   }
   assert.equal((await panel('', { ...submit, attempt: 'a'.repeat(32) }, undefined, true, true)).status, 404)
-  assert.equal(outbound.length, 3)
+  assert.equal(outbound.length, beforeToken)
   bearer = 'Bearer ' + token
   const accepted = await panel('', submit, null, true, true)
   assert.equal(accepted.status, 200)
@@ -296,7 +356,7 @@ try {
   assert.equal(records.size, 1)
   await panel('', { action: 'select', attempt: manual.attempt, id: '42' })
   await waitFor(manual.attempt, 'authorized')
-  assert.deepEqual(outbound.slice(3), [
+  assert.deepEqual(outbound.slice(beforeToken), [
     '/oauth/v1/resource/restrict/ai_accounts',
     '/oauth/v1/resource/restrict/ai_accounts?sub_member_id=42',
   ])
@@ -317,7 +377,11 @@ try {
   const denied = (await (await panel('', { action: 'begin' })).json()) as BybitAuthorizationAttempt
   await waitFor(denied.attempt, 'enter_token')
   assert.equal((await panel('', { ...submit, attempt: denied.attempt }, undefined, true, true)).status, 200)
-  assert.deepEqual(await waitFor(denied.attempt, 'failed'), { attempt: denied.attempt, stage: 'failed' })
+  assert.deepEqual(await waitFor(denied.attempt, 'failed'), {
+    attempt: denied.attempt,
+    stage: 'failed',
+    reason: 'account_list',
+  })
   assert.equal(records.get(oauthKey), savedBeforeFailure)
   accountLookupDenied = false
 
@@ -378,7 +442,7 @@ try {
   assert.equal(records.get(oauthKey), saved)
   assert.deepEqual(await (await panel()).json(), { connected: true, accountId: '42' })
   console.log(
-    'ok managed Bybit OAuth: callback, local token, explicit account choice, host signing, cancellation and reload',
+    'ok managed Bybit OAuth: callback, manual PKCE, local token, account choice, host signing, cancellation and reload',
   )
 } finally {
   await unmount()

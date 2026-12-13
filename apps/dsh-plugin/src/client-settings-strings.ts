@@ -34,7 +34,14 @@ export const zhSettings = {
   settingsOAuthConnect: '使用 Bybit OAuth 连接',
   settingsOAuthReconnect: '重新授权 Bybit OAuth',
   settingsOAuthOpen: '打开 Bybit 授权页面',
-  settingsOAuthToken: 'Bybit 显示访问令牌时，在此处粘贴（不会保存）',
+  settingsOAuthManualHelp:
+    '请先在浏览器授权。如果没有自动出现子账户列表，在 5 分钟内输入本次授权页上的授权码。请勿发送到聊天。',
+  settingsOAuthCode: '本次授权码',
+  settingsOAuthCodeSubmit: '兑换授权码',
+  settingsOAuthExistingToken: '已有兑换好的访问令牌',
+  settingsOAuthToken: '访问令牌（仅限已兑换的令牌）',
+  settingsOAuthExchangeFailed: '授权码兑换失败。请重新打开授权页面，使用本次授权的新码。',
+  settingsOAuthListFailed: '无法读取 Bybit AI 子账户列表。请检查网络和授权环境，再重新授权。',
   settingsOAuthTokenSubmit: '继续授权',
   settingsOAuthSelect: '选择已有的 Bybit AI 子账户。',
   settingsOAuthCancel: '取消授权',
@@ -118,7 +125,16 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   settingsOAuthConnect: 'Connect with Bybit OAuth',
   settingsOAuthReconnect: 'Reconnect Bybit OAuth',
   settingsOAuthOpen: 'Open Bybit authorization',
-  settingsOAuthToken: 'If Bybit displays an access token, paste it here. It will not be saved.',
+  settingsOAuthManualHelp:
+    'Authorize in the browser first. If the account list does not appear, enter the code from this attempt within 5 minutes. Keep it out of chat.',
+  settingsOAuthCode: 'Authorization code for this attempt',
+  settingsOAuthCodeSubmit: 'Exchange code',
+  settingsOAuthExistingToken: 'I already have an access token',
+  settingsOAuthToken: 'Access token (already exchanged)',
+  settingsOAuthExchangeFailed:
+    'Could not exchange the code. Start authorization again and use the new code from that attempt.',
+  settingsOAuthListFailed:
+    'Could not load Bybit AI subaccounts. Check the network and environment, then authorize again.',
   settingsOAuthTokenSubmit: 'Continue authorization',
   settingsOAuthSelect: 'Select an existing Bybit AI sub-account.',
   settingsOAuthCancel: 'Cancel authorization',

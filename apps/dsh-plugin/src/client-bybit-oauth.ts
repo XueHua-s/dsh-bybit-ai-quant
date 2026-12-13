@@ -180,6 +180,55 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
       }
     }
 
+    function manualForm(attemptId: string, kind: 'code' | 'token') {
+      const isCode = kind === 'code'
+      const id = isCode ? 'bq-bybit-authorization-code' : TOKEN_INPUT_ID
+      return h(
+        'form',
+        {
+          key: attemptId + kind,
+          method: 'post',
+          onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
+            event.preventDefault()
+            if (busy) return
+            const form = event.currentTarget
+            const input = form.elements.namedItem(id)
+            const value = input && 'value' in input && typeof input.value === 'string' ? input.value.trim() : ''
+            form.reset()
+            if (value.length === 0) {
+              setFailed(true)
+              return
+            }
+            void send(
+              isCode
+                ? { action: 'submit_code', attempt: attemptId, code: value }
+                : { action: 'submit_token', attempt: attemptId, token: value },
+            )
+          },
+        },
+        h(
+          'label',
+          null,
+          t(isCode ? 'settingsOAuthCode' : 'settingsOAuthToken'),
+          h('input', {
+            id,
+            type: 'password',
+            autoComplete: 'off',
+            autoCapitalize: 'none',
+            spellCheck: false,
+            maxLength: isCode ? 2048 : 4096,
+            required: true,
+            disabled: busy,
+          }),
+        ),
+        h(
+          'button',
+          { className: 'bq-button', type: 'submit', disabled: busy },
+          t(isCode ? 'settingsOAuthCodeSubmit' : 'settingsOAuthTokenSubmit'),
+        ),
+      )
+    }
+
     const href =
       attempt?.stage === 'open_browser' || attempt?.stage === 'enter_token' ? authorizationLink(attempt.url, env) : null
     return h(
@@ -206,39 +255,16 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
           ),
       attempt?.stage === 'enter_token' && href !== null
         ? h(
-            'form',
-            {
-              method: 'post',
-              onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
-                event.preventDefault()
-                if (busy) return
-                const form = event.currentTarget
-                const input = form.elements.namedItem(TOKEN_INPUT_ID)
-                const value = input && 'value' in input && typeof input.value === 'string' ? input.value.trim() : ''
-                form.reset()
-                if (value.length === 0) {
-                  setFailed(true)
-                  return
-                }
-                void send({ action: 'submit_token', attempt: attempt.attempt, token: value })
-              },
-            },
+            'div',
+            { key: attempt.attempt },
+            h('p', null, t('settingsOAuthManualHelp')),
+            manualForm(attempt.attempt, 'code'),
             h(
-              'label',
+              'details',
               null,
-              t('settingsOAuthToken'),
-              h('input', {
-                id: TOKEN_INPUT_ID,
-                type: 'password',
-                autoComplete: 'off',
-                autoCapitalize: 'none',
-                spellCheck: false,
-                maxLength: 4096,
-                required: true,
-                disabled: busy,
-              }),
+              h('summary', null, t('settingsOAuthExistingToken')),
+              manualForm(attempt.attempt, 'token'),
             ),
-            h('button', { className: 'bq-button', type: 'submit', disabled: busy }, t('settingsOAuthTokenSubmit')),
           )
         : null,
       attempt?.stage === 'select_account'
@@ -274,7 +300,17 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
           )
         : null,
       failed || stage === 'failed'
-        ? h('p', { role: 'status' }, t('settingsOAuthFailed'))
+        ? h(
+            'p',
+            { role: 'status' },
+            t(
+              attempt?.stage === 'failed' && attempt.reason === 'code_exchange'
+                ? 'settingsOAuthExchangeFailed'
+                : attempt?.stage === 'failed' && attempt.reason === 'account_list'
+                  ? 'settingsOAuthListFailed'
+                  : 'settingsOAuthFailed',
+            ),
+          )
         : stage === 'authorized' || (stage === undefined && connected)
           ? h('p', { role: 'status' }, t('settingsOAuthConnected'))
           : stage === 'waiting' || stage === 'authorizing' || stage === 'cancelling'

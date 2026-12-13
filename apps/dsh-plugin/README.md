@@ -1,12 +1,13 @@
 # Bybit Quant for DeepSeek Harness
 
-Bundle 1.8.4 · Python engine 0.5.4
+Bundle 1.8.5 · Python engine 0.5.5
 
 Install this archive from the **Plugins** panel in DeepSeek Harness. Keep
 the archive in a persistent directory because the Profile records its path.
 Open **Bybit → Settings → Connect with Bybit OAuth** and select your
-subaccount by UID. If Bybit displays an access token after consent, return to
-the masked field in local DSH Settings. New installations start on Testnet. Mainnet execution requires
+subaccount by UID. For a missed callback, enter the code from this attempt
+in local Settings and choose **Exchange code** within five minutes. Use
+**I already have an access token** only for an exchanged token. New installations start on Testnet. Mainnet execution requires
 a separate native owner and explicit approval.
 
 The OAuth connection above needs no extra configuration Bundle.
@@ -43,7 +44,7 @@ strategy roster. Each cycle can propose one target. The owner checks signed evid
 before Nautilus can submit an entry or a capped reduce-only exit.
 
 For Mainnet, install all six wheels from the same verified download in a fresh Python 3.12
-environment. Engine 0.5.4 requires quant-execution 0.1.1 or later. Older wheels may lack
+environment. Engine 0.5.5 requires quant-execution 0.1.1 or later. Older wheels may lack
 the proxy module needed at startup. This download includes quant-data 0.2.2 for use with
 Alembic revision `0035_mainnet_proposal_timing`. Keep the previous environment for rollback.
 

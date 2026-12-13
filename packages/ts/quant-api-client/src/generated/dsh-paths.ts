@@ -123,7 +123,7 @@ export interface components {
             state: "disabled" | "not_configured" | "environment_rejected" | "starting" | "running" | "idle" | "backoff" | "blocked" | "stopping";
         };
         /** DshConnectAction */
-        DshConnectAction: components["schemas"]["DshConnectBegin"] | components["schemas"]["DshConnectSelect"] | components["schemas"]["DshConnectCancel"] | components["schemas"]["DshConnectSubmitToken"];
+        DshConnectAction: components["schemas"]["DshConnectBegin"] | components["schemas"]["DshConnectSelect"] | components["schemas"]["DshConnectCancel"] | components["schemas"]["DshConnectSubmitToken"] | components["schemas"]["DshConnectSubmitCode"];
         /** DshConnectBegin */
         DshConnectBegin: {
             /**
@@ -155,6 +155,18 @@ export interface components {
             attempt: string;
             /** Id */
             id: string;
+        };
+        /** DshConnectSubmitCode */
+        DshConnectSubmitCode: {
+            /**
+             * Action
+             * @constant
+             */
+            action: "submit_code";
+            /** Attempt */
+            attempt: string;
+            /** Code */
+            code: string;
         };
         /** DshConnectSubmitToken */
         DshConnectSubmitToken: {
@@ -196,7 +208,7 @@ export interface components {
              */
             stage: "select_account";
         };
-        DshOAuthAttempt: components["schemas"]["DshOAuthState"] | components["schemas"]["DshOAuthBrowser"] | components["schemas"]["DshOAuthAccounts"];
+        DshOAuthAttempt: components["schemas"]["DshOAuthState"] | components["schemas"]["DshOAuthBrowser"] | components["schemas"]["DshOAuthAccounts"] | components["schemas"]["DshOAuthFailure"];
         /** DshOAuthBrowser */
         DshOAuthBrowser: {
             /** Attempt */
@@ -209,6 +221,18 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** DshOAuthFailure */
+        DshOAuthFailure: {
+            /** Attempt */
+            attempt: string;
+            /** Reason */
+            reason?: ("code_exchange" | "account_list") | null;
+            /**
+             * Stage
+             * @constant
+             */
+            stage: "failed";
+        };
         /** DshOAuthState */
         DshOAuthState: {
             /** Attempt */
@@ -217,7 +241,7 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "waiting" | "authorizing" | "cancelling" | "authorized" | "cancelled" | "failed";
+            stage: "waiting" | "authorizing" | "cancelling" | "authorized" | "cancelled";
         };
         /** DshOAuthStatus */
         DshOAuthStatus: {

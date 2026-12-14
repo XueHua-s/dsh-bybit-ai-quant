@@ -122,7 +122,7 @@ class FixtureTransport:
                 "category": category,
                 "list": [
                     {
-                        "symbol": "BTCUSDT",
+                        "symbol": params["symbol"][0],
                         "settleCoin": "USDT",
                         "contractType": "LinearPerpetual",
                         "status": self.instrument_status,

@@ -62,10 +62,10 @@ def _oauth_source(root: Path, monkeypatch: pytest.MonkeyPatch, uid: str) -> Path
     return path
 
 
-@pytest.mark.parametrize("command", ["preflight", "start"])
+@pytest.mark.parametrize(("command", "manual"), [("preflight", False), ("start", False), ("start", True)])
 @pytest.mark.parametrize("oauth", [False, True], ids=["legacy", "oauth"])
 def test_mainnet_launch_transfers_credentials_and_policy_through_distinct_fifos(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, oauth: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, manual: bool, oauth: bool
 ) -> None:
     source = (
         _oauth_source(tmp_path, monkeypatch, _PROFILE.expected_uid)
@@ -93,8 +93,11 @@ def test_mainnet_launch_transfers_credentials_and_policy_through_distinct_fifos(
                 str(tmp_path / "observe.sock"),
                 "--control-capability-socket",
                 str(tmp_path / "control.sock"),
-                "--proposal-capability-socket",
-                str(tmp_path / "proposal.sock"),
+                *(
+                    ["--symbol", "ETHUSDT", "--manual-approval-symbol", "BTCUSDT"]
+                    if manual
+                    else ["--proposal-capability-socket", str(tmp_path / "proposal.sock")]
+                ),
             ]
         )
 
@@ -115,7 +118,11 @@ def test_mainnet_launch_transfers_credentials_and_policy_through_distinct_fifos(
         resolved = credential.resolve(_PROFILE.profile_ref)
         assert resolved is not None and resolved.api_key == _KEY and resolved.api_secret == _SECRET
         if command == "start":
-            assert "--proposal-capability-socket=" + str(tmp_path / "proposal.sock") in argv
+            if manual:
+                assert "--symbol=ETHUSDT" in argv
+                assert "--manual-approval-symbol=BTCUSDT" in argv
+            else:
+                assert "--proposal-capability-socket=" + str(tmp_path / "proposal.sock") in argv
             policy_fd = int(argv[argv.index("--control-policy-fd") + 1])
             assert policy_fd != credentials_fd and os.get_inheritable(policy_fd)
             assert bybit_private_frame.read_private_frame(os.dup(policy_fd), 16_384) == policy_payload

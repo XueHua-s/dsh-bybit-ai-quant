@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from time import time_ns
+from typing import TYPE_CHECKING
 
 from quant_data.mainnet_authorization_contracts import MainnetActivationLimits, counter
 from quant_risk.models import RiskPolicy
@@ -10,6 +11,9 @@ from quant_risk.models import RiskPolicy
 from .admission import _fingerprint_policy
 from .bybit_operator_frame import decimal_string, parse_json_object
 from .bybit_operator_order import parse_entry_risk_policy
+
+if TYPE_CHECKING:
+    from .bybit_mainnet_status import MainnetObservationBinding
 
 NS_PER_MS = 1_000_000
 
@@ -99,3 +103,37 @@ class MainnetControlPolicy:
         ):
             raise ValueError("mainnet_launcher_limits_exceed_risk_policy")
         return cls(policy, limits, expires)
+
+
+def validate_owner_policy(
+    account_ref: str,
+    symbols: tuple[str, ...],
+    observation: "MainnetObservationBinding | None",
+    policy: MainnetControlPolicy | None,
+    manual_symbols: tuple[str, ...] | None,
+) -> None:
+    """Keep reconciliation identity fixed while binding an optional single-contract approval."""
+    has_control = observation is not None and (
+        observation.control_socket is not None or observation.proposal_socket is not None
+    )
+    if manual_symbols is not None and (
+        len(manual_symbols) != 1
+        or manual_symbols[0] not in symbols
+        or observation is None
+        or observation.control_socket is None
+        or observation.order_socket is not None
+        or observation.proposal_socket is not None
+        or policy is None
+        or policy.limits.strategy_roster
+    ):
+        raise ValueError("Mainnet manual approval scope invalid")
+    if has_control != (policy is not None) or (
+        policy is not None
+        and (
+            policy.risk.environment != "mainnet"
+            or policy.risk.account_id != account_ref
+            or policy.limits.symbols != (symbols if manual_symbols is None else manual_symbols)
+            or time_ns() >= policy.expires_at_ns
+        )
+    ):
+        raise ValueError("Mainnet control policy scope invalid")

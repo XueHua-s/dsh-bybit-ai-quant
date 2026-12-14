@@ -37,7 +37,7 @@ from .bybit_database import open_bybit_database
 from .bybit_mainnet_bootstrap import add_mainnet_owner_arguments, mainnet_arguments, mainnet_inputs
 from .bybit_mainnet_control import MainnetControlState, MainnetOwnerControl, MainnetRuntimeFactory
 from .bybit_mainnet_execution import build_verified_mainnet_runtime
-from .bybit_mainnet_policy import NS_PER_MS, MainnetControlPolicy
+from .bybit_mainnet_policy import NS_PER_MS, MainnetControlPolicy, validate_owner_policy
 from .bybit_mainnet_status import (
     MainnetEmergencyStatus,
     MainnetObservationBinding,
@@ -123,6 +123,7 @@ async def serve_mainnet(
     lock_directory: Path | None = None,
     observation: MainnetObservationBinding | None = None,
     policy: MainnetControlPolicy | None = None,
+    manual_symbols: tuple[str, ...] | None = None,
     runtime_factory: MainnetRuntimeFactory | None = None,
 ) -> None:
     """Own a migrated Mainnet account with default protection and explicit local authorization."""
@@ -130,19 +131,7 @@ async def serve_mainnet(
     identifier(account_ref, "account")
     if not 0 < interval <= 10:
         raise ValueError("invalid Mainnet reconciliation interval")
-    has_control = observation is not None and any(
-        socket is not None for socket in (observation.control_socket, observation.proposal_socket)
-    )
-    if has_control != (policy is not None) or (
-        policy is not None
-        and (
-            policy.risk.environment != "mainnet"
-            or policy.risk.account_id != account_ref
-            or policy.limits.symbols != symbols
-            or time_ns() >= policy.expires_at_ns
-        )
-    ):
-        raise ValueError("Mainnet control policy scope invalid")
+    validate_owner_policy(account_ref, symbols, observation, policy, manual_symbols)
     if isinstance(database, Path) and (database.is_symlink() or not database.is_file()):
         raise ValueError("existing Mainnet operator database required")
     locks = Path.home().resolve(strict=True) / ".bybit-quant-mainnet" if lock_directory is None else lock_directory
@@ -460,6 +449,7 @@ def main(
                     telemetry,
                 )
             profile, reader, symbols = mainnet_inputs(args, transport, None)
+            manual_symbols = None if args.manual_approval_symbol is None else tuple(args.manual_approval_symbol)
             policy = (
                 None
                 if args.control_policy_fd is None
@@ -468,7 +458,7 @@ def main(
                     session_id=args.session,
                     profile_ref=profile.profile_ref,
                     account_ref=args.account_ref,
-                    symbols=symbols,
+                    symbols=symbols if manual_symbols is None else manual_symbols,
                 )
             )
             asyncio.run(
@@ -486,6 +476,7 @@ def main(
                     lock_directory=lock_directory,
                     observation=observation,
                     policy=policy,
+                    manual_symbols=manual_symbols,
                     runtime_factory=runtime_factory,
                 )
             )

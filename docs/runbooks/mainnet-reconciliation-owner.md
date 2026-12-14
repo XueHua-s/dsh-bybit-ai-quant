@@ -114,13 +114,19 @@ For an explicitly authorized operator launch, add `--control-policy-file` and `-
 | Policy field | Value |
 | --- | --- |
 | `environment`, `session_id`, `account_ref`, `profile_ref` | `mainnet` and the exact corresponding owner scope |
-| `symbols` | The exact sorted list of reviewed `--symbol` values |
+| `symbols` | The exact sorted list of reviewed `--symbol` values, or the single explicit manual approval symbol described below |
 | `expires_at_ms` | Absolute UTC Unix timestamp in milliseconds for the launcher authorization cutoff |
 | `max_duration_seconds` | Maximum duration of a DSH grant, as a positive integer |
 | `minimum_available_margin_usdt`, `max_order_notional_usdt`, `max_total_notional_usdt` | Operator thresholds as decimal strings |
 | `risk_policy` | All fields of the [engine's RiskPolicy](../../python/packages/quant-risk/src/quant_risk/models.py) except `environment` and `account_id`, which the owner binds. Send Decimal fields as decimal strings and integer fields as JSON integers. |
 
 Configure `mainnetControlSocket` in the same DSH live Profile. Use a dedicated private directory and a socket distinct from observation. Run `quant_enable_live_trading` with `environment: mainnet` and the desired `duration_seconds`. Review the account reference, symbols, duration, minimum margin, and exposure limits in the official [DSH approval prompt](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/docs/subsystems/approval.md). Use a human-operated DSH approval surface. The owner waits for a funded, freshly reconciled private generation before accepting the approval. The grant starts native connection. Query `quant_get_mainnet_observation` for `order_submission_allowed` before submitting an order.
+
+### Limit manual approvals to one observed contract
+
+To keep a broader observation session, retain all original `--symbol` arguments and add `--manual-approval-symbol` exactly once with one observed contract. The reviewed policy must list only that contract. Keep the separate control socket and omit the order socket, proposal socket and strategy roster. The owner rejects incompatible combinations before opening the ledger. Without this option the policy must match the full observed set.
+
+The account fingerprint and private reconciliation still cover the full observation session. Positions or working orders outside the approved contract block activation. Starting this mode leaves the account protected until a human approves a time-limited request. To revert after revoking any live authority and checking for pending activity, stop the owner and restore the original observer arguments against the same ledger.
 
 ### Verify the first Mainnet order locally
 

@@ -126,6 +126,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         module = "quant_engine.bybit_mainnet_bootstrap"
         if args.command == "start":
             module = "quant_engine.bybit_mainnet_owner"
+            if args.manual_approval_symbol is not None:
+                if len(args.manual_approval_symbol) != 1:
+                    raise ValueError("one manual approval symbol required")
+                args.manual_approval_symbol = args.manual_approval_symbol[0]
             if args.control_policy_file is not None:
                 frames.append(("--control-policy-fd", read_private_file(args.control_policy_file.expanduser(), 16_384)))
 

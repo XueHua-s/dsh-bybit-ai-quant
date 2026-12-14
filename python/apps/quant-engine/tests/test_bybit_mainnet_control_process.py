@@ -9,13 +9,15 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import cast
 
 import httpx
 import pytest
+from quant_engine.bybit_mainnet_policy import MainnetControlPolicy, validate_owner_policy
+from quant_engine.bybit_mainnet_status import MainnetObservationBinding
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from test_bybit_admission import _policy
@@ -117,6 +119,95 @@ def _order_cli(
     finally:
         os.close(terminal)
         os.close(master)
+
+
+def test_manual_approval_denies_scope_and_capability_drift(tmp_path: Path) -> None:
+    observed = ("BTCUSDT", "ETHUSDT")
+    selected = ("BTCUSDT",)
+    binding = MainnetObservationBinding(tmp_path / "status", 8768, tmp_path / "control")
+    policy = MainnetControlPolicy.parse(
+        json.dumps(_launcher_policy()).encode(),
+        session_id=_SESSION,
+        account_ref=_ACCOUNT,
+        profile_ref=_PROFILE.profile_ref,
+        symbols=selected,
+    )
+    validate_owner_policy(_ACCOUNT, observed, binding, policy, selected)
+    for selection in (None, (), selected * 2, observed, ("ETHUSDT",)):
+        with pytest.raises(ValueError):
+            validate_owner_policy(_ACCOUNT, observed, binding, policy, selection)
+    with pytest.raises(ValueError):
+        validate_owner_policy(_ACCOUNT, ("ETHUSDT",), binding, policy, selected)
+    with pytest.raises(ValueError):
+        validate_owner_policy(_ACCOUNT, observed, binding, None, selected)
+    for invalid in (
+        None,
+        replace(binding, control_socket=None),
+        replace(binding, order_socket=tmp_path / "order"),
+        replace(binding, proposal_socket=tmp_path / "proposal"),
+    ):
+        with pytest.raises(ValueError):
+            validate_owner_policy(_ACCOUNT, observed, invalid, policy, selected)
+    roster = (("BTCUSDT", "fixture", "1.0.0", "0" * 64),)
+    for limits in (replace(policy.limits, symbols=observed), replace(policy.limits, strategy_roster=roster)):
+        with pytest.raises(ValueError):
+            validate_owner_policy(_ACCOUNT, observed, binding, replace(policy, limits=limits), selected)
+
+
+def test_manual_preview_retains_observation_scope_and_rolls_back(
+    tmp_path: Path, venue_storage: tuple[Path | str, Engine]
+) -> None:
+    database, engine = venue_storage
+    port = free_port()
+    origin = f"http://127.0.0.1:{port}"
+    with tempfile.TemporaryDirectory(prefix="bqmanual-", dir=Path("/tmp").resolve()) as directory:
+        private = Path(directory) / "private"
+        status, control = private / "status.sock", private / "control.sock"
+        (tmp_path / "position-exit-fixture").touch()
+        # The authenticated fixture holds BTC. An ETH-only review must see that exposure.
+        for symbol in (None, "ETHUSDT", "BTCUSDT", None):
+            args = ("--symbol", "ETHUSDT")
+            policy = None
+            if symbol:
+                args += ("--manual-approval-symbol", symbol, "--control-capability-socket", str(control))
+                policy = {**_launcher_policy(), "symbols": [symbol]}
+            with (
+                _owner(database, flags=tmp_path, status=(status, port), policy=policy, scope_args=args) as process,
+                httpx.Client(base_url=origin, timeout=3, trust_env=False) as client,
+            ):
+                _until(process, _complete, timeout=_COLD_START_TIMEOUT_SECONDS)
+                observe = fetch_capability(status, _SESSION, origin, environment="mainnet")
+                headers = {"Authorization": "Bearer " + observe}
+                if symbol:
+                    book = client.get(f"{_BASE}/book", headers=headers).json()
+                    assert [position["symbol"] for position in book["positions"]] == ["BTCUSDT"]
+                    principal = fetch_capability(control, _SESSION, origin, environment="mainnet")
+                    body = {
+                        "environment": "mainnet",
+                        "session_id": _SESSION,
+                        "request_id": "manual-" + symbol.lower(),
+                        "duration_seconds": 40,
+                    }
+                    path = f"{_BASE}/activation/prepare"
+                    assert client.post(path, headers=headers, json=body).status_code == 401
+                    response = client.post(path, headers={"Authorization": "Bearer " + principal}, json=body)
+                    if symbol == "ETHUSDT":
+                        assert response.status_code == 409
+                    else:
+                        assert response.status_code == 200 and response.json()["symbols"] == [symbol]
+                else:
+                    assert not control.exists()
+                current = client.get(f"{_BASE}/status", headers=headers).json()
+                assert _complete(current) and current["authorized_until_ms"] is None
+                assert current["native_state"] == ("protected" if symbol else "disabled")
+                _stop(process)
+            assert not status.exists() and not control.exists()
+    with engine.connect() as db:
+        events = db.execute(text("SELECT kind FROM mainnet_authorization_events")).scalars().all()
+        assert events.count("invalidate") >= 1
+        assert [kind for kind in events if kind != "invalidate"] == ["prepare"]
+        assert db.execute(text("SELECT COUNT(*) FROM execution_commands")).scalar_one() == 0
+        assert db.execute(text("SELECT COUNT(*) FROM account_sessions")).scalar_one() == 1
 
 
 def test_mainnet_control_activation_order_revoke_and_restart(

@@ -1,0 +1,75 @@
+# Bybit AI Quant
+
+> Safety-first Bybit quantitative trading, multi-role AI research, NautilusTrader backtesting, and risk-gated execution plugin for DeepSeek Harness (DSH). Nx + pnpm TypeScript monorepo with a uv Python engine workspace.
+
+Current versions: DSH Bundle `1.8.6` (`@bybit-quant/dsh-plugin`), Python engine `0.5.5` (`bybit-quant-engine`), NautilusTrader `1.231.0`, Alembic schema `0035_mainnet_proposal_timing`.
+
+Safety boundaries:
+- Fresh installations default to `env: testnet` and `aiBackgroundLoopEnabled: false`.
+- `bybit_trade` is strictly preview-only (`dryRun: false` returns `execution_authority_unavailable`); packed Host JavaScript is statically verified to contain no Bybit order-mutation paths.
+- Connecting Bybit OAuth never grants order execution. Testnet, Demo, and Mainnet execution require separately launched native Python account owners, isolated credentials (DSH credential manager or AES-256-GCM with macOS Keychain / operator key file), and expiring operator grants.
+- Mainnet execution starts protected, rejects wallet-transfer OAuth scopes, requires local operator takeover for the first real order, and restricts unattended cycles to at most one bounded proposal per cycle from an immutable reviewed strategy roster with no position reversal.
+- Repository root license is MIT; `python/packages/quant-execution` is `MIT AND LGPL-3.0-only` because `paper_sandbox.py` adapts pinned NautilusTrader `1.231.0` source.
+
+Measured evidence and open acceptance status:
+- Frozen four-week out-of-sample BTCUSDT/ETHUSDT dynamic selector study: `-0.895%` average return after costs vs `0%` cash and `+1.722%` passive long (supports research/paper use; fell short of live admission benchmarks).
+- Repository source evidence index covers 14 reviewed GitHub repositories, 26 snapshots, and 131 verified paths.
+- Isolated Nautilus sandboxes verify fills, cancellations, reductions, closes, and lease-loss recovery; live venue fill acceptance on Testnet (`10024`), Demo, and Mainnet remains explicitly open.
+
+## Start here
+
+- [Full plain-text reference for AI agents](llms-full.txt)
+- [English README](README.md)
+- [简体中文 README](README.zh-CN.md)
+- [System architecture and trust boundaries](docs/architecture.md)
+- [Supported feature matrix, tools, strategies, and limits](docs/supported-matrix.md)
+- [Dashboard panel guide and offline previews](docs/panel/README.md)
+- [Installed Bundle guide (EN)](apps/dsh-plugin/README.md)
+- [安装包使用说明 (ZH)](apps/dsh-plugin/README.zh-CN.md)
+- [Roadmap (EN/ZH)](docs/roadmap.md)
+- [Changelog](CHANGELOG.md)
+- [Release and artifact verification guide](docs/releasing.md)
+- [Contributing guide](CONTRIBUTING.md)
+- [Triage and maintenance policy](docs/maintenance.md)
+- [Security policy](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Repository agent rules](AGENTS.md)
+
+## Operator runbooks
+
+- [Credential protection, Keychain, backup, and rollback](docs/runbooks/credential-storage.md)
+- [DSH Bundle installation, upgrade, and rollback](docs/runbooks/dsh-bundle-upgrade.md)
+- [Desktop public market and configuration-only Bundles](docs/runbooks/desktop-public-market.md)
+- [Independent public market engine and OpenTelemetry metrics](docs/runbooks/engine-service.md)
+- [Strategy research, Nautilus replay, and approval workflow](docs/runbooks/strategy-research-approval.md)
+- [Continuous native internal paper service](docs/runbooks/paper-service.md)
+- [Demo reconciliation owner and controls](docs/runbooks/demo-reconciliation-owner.md)
+- [Testnet reconciliation owner, strategy plans, and launcher](docs/runbooks/testnet-reconciliation-owner.md)
+- [Mainnet OAuth, signed preflight, first-order takeover, and bounded loop](docs/runbooks/mainnet-reconciliation-owner.md)
+- [Local PostgreSQL, OpenTelemetry Collector, and Prometheus Compose stack](docs/runbooks/local-compose.md)
+
+## Bundled bilingual DSH skills
+
+- [Bybit Quant operations](apps/dsh-plugin/skills/bybit-quant-operations/SKILL.md)
+- [Quantitative market analysis](apps/dsh-plugin/skills/quantitative-market-analysis/SKILL.md)
+- [Quantitative strategy research](apps/dsh-plugin/skills/quantitative-strategy-research/SKILL.md)
+- [Quantitative backtesting](apps/dsh-plugin/skills/quantitative-backtesting/SKILL.md)
+- [Portfolio risk management](apps/dsh-plugin/skills/portfolio-risk-management/SKILL.md)
+- [Algorithm repository audit](apps/dsh-plugin/skills/algorithm-repository-audit/SKILL.md)
+
+## OpenAPI contracts and schemas
+
+- [Public market engine OpenAPI v1](contracts/openapi/quant-engine.v1.json)
+- [Native internal paper OpenAPI v1](contracts/openapi/quant-paper.v1.json)
+- [Demo owner OpenAPI v1](contracts/openapi/quant-demo.v1.json)
+- [Testnet owner OpenAPI v1](contracts/openapi/quant-testnet.v1.json)
+- [Mainnet owner OpenAPI v1](contracts/openapi/quant-mainnet.v1.json)
+- [DSH Web Profile OpenAPI v1](contracts/openapi/quant-dsh.v1.json)
+- [AI paper decision schema v1](contracts/schemas/ai-paper-decision.v1.json)
+
+## Evidence and audits
+
+- [Current acceptance audit](sdd/reviews/FINAL_ACCEPTANCE_AUDIT.md)
+- [Reviewed GitHub repositories audit](docs/research/github-repository-audit.md)
+- [Frozen selector replay evidence JSON](sdd/reports/evidence/selector-replay-1.7.2-2026-12-03.json)
+- [Database migration backup and recovery ADR](sdd/reports/ADR_MIGRATION_BACKUP.md)

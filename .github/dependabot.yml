@@ -1,0 +1,37 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+      - typescript
+    ignore:
+      # Match the workspace minimum supported Node.js 22 LTS major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: uv
+    directory: /python
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+      - python
+    ignore:
+      # Pinned to match adapted LGPL-3.0-only paper_sandbox.py and verified wheels.
+      - dependency-name: nautilus-trader
+      # Locked uv override patches PYSEC-2026-4217; review manually alongside Nautilus upgrades.
+      - dependency-name: fsspec
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+      - ci

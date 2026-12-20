@@ -1,0 +1,88 @@
+name: Bug Report
+description: Report a reproducible bug in the DSH Bundle, dashboard panel, Python engine, risk gate, or packaging
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Never paste API keys, OAuth tokens, authorization codes, signed requests, real account UIDs, database files, or live account screenshots. For a suspected security vulnerability, use the [private reporting process](https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/SECURITY.md) instead of a public issue.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - DSH Host & tools (apps/dsh-plugin)
+        - Dashboard panel & localization (client UI)
+        - OAuth & credential storage
+        - AI research team & repository evidence
+        - Strategy research, backtesting & Nautilus replay
+        - Native account owner (paper / demo / testnet / mainnet)
+        - TypeScript SDK & OpenAPI contracts
+        - Packaging, CI artifacts, or documentation
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Trading environment
+      options:
+        - Testnet (default)
+        - Internal paper (synthetic)
+        - Demo
+        - Mainnet (live)
+        - Offline / local fixture only
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Bundle / engine version or commit
+      description: Provide the DSH Bundle version, Python engine version, or commit SHA.
+      placeholder: Bundle 1.8.6 / Engine 0.5.5 or abc1234
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and any error code or message (with secrets removed).
+      placeholder: A concise description of the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps (synthetic or public data only)
+      description: Include exact commands, fixture settings, or UI actions needed to reproduce safely.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: Expected behavior
+      description: What should the plugin, dashboard, engine, or verification check do?
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment_details
+    attributes:
+      label: System environment
+      description: Include OS/architecture, DSH version, Node.js, pnpm, Python/uv, and browser versions as relevant.
+      placeholder: macOS arm64; DSH ...; Node 22.20.0; Python 3.12
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional context
+      description: Redacted logs, fixture outputs, or screenshots with no personal or account data.

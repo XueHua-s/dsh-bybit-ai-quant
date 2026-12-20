@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability reporting
+    url: https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/SECURITY.md#reporting-a-vulnerability
+    about: Do not disclose suspected vulnerabilities or credentials in a public issue; use the private process in SECURITY.md.
+  - name: Usage and triage guide
+    url: https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/docs/maintenance.md
+    about: Find the supported feature matrix, runbooks, and the right place to report a non-security problem.
+  - name: Panel guide and offline previews
+    url: https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/docs/panel/README.md
+    about: Review dashboard sections, keyboard controls, and offline panel previews before reporting a UI issue.

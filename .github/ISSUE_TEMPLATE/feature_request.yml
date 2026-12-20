@@ -1,0 +1,54 @@
+name: Feature Request
+description: Propose a new Bybit market, research, backtesting, risk, dashboard, or developer workflow capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the [feature matrix](https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/docs/supported-matrix.md), [roadmap](https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/docs/roadmap.md), and existing issues first. Note that Mainnet execution stays disabled by default and never bypasses explicit risk and operator authorization gates.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Feature category
+      options:
+        - Dashboard UX & charts
+        - Bybit market data & indicators
+        - AI research team & bundled DSH skills
+        - Strategy families, backtesting & Nautilus replay
+        - Risk engine, reconciliation & account owners
+        - TypeScript SDK, OpenAPI & observability
+        - Packaging, runbooks, docs, or CI
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow are you trying to support, and why is the current behavior insufficient?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the expected interface, data boundary, and any compatibility or migration impact.
+    validations:
+      required: true
+
+  - type: textarea
+    id: safety
+    attributes:
+      label: Safety and verification boundary
+      description: Explain how this feature preserves Testnet-first defaults, untrusted-input isolation, and fixture-based testing without touching Mainnet.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Describe workarounds or alternative designs you considered.

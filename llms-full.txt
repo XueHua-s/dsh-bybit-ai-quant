@@ -1,0 +1,143 @@
+# Bybit AI Quant — Full Plain-Text Reference
+
+> Safety-first Bybit quantitative trading, multi-role AI research, NautilusTrader backtesting, and risk-gated execution plugin for DeepSeek Harness (DSH). Nx + pnpm TypeScript monorepo with a uv Python engine workspace.
+
+Repository: https://github.com/XueHua-s/dsh_bybit_plugin
+Current versions:
+- DSH Bundle (`@bybit-quant/dsh-plugin`): `1.8.6`
+- Python Engine (`bybit-quant-engine`): `0.5.5`
+- Python Execution (`bybit-quant-execution`): `0.1.1` (NautilusTrader `1.231.0`)
+- Python Data (`bybit-quant-data`): `0.2.2` (Alembic revision `0035_mainnet_proposal_timing`)
+- Node.js: `>= 22.19` (`.node-version` pins `22.20.0`), `pnpm@12.6.0`
+- Python: `3.12` managed via locked `uv` workspace
+- License: Root `MIT`; `python/packages/quant-execution` is `MIT AND LGPL-3.0-only` (`paper_sandbox.py` adapts pinned NautilusTrader `1.231.0` source; original files remain MIT)
+
+---
+
+## 1. Core Safety Boundaries (Non-Negotiable)
+
+1. Fresh installations default to `env: testnet` and `aiBackgroundLoopEnabled: false`.
+2. `bybit_trade` is preview-only in every environment (default 24 USDT notional cap); calling `bybit_trade` with `dryRun: false` always returns `execution_authority_unavailable`.
+3. `pnpm bundle:check` statically verifies that packed DSH Host JavaScript contains zero Bybit order-mutation paths (`/v5/order/create`, `/v5/order/cancel`, `/v5/order/cancel-all`, `createOrder`, `cancelOrder`, `cancelAll`, `signedRequest`).
+4. Connecting Bybit OAuth never grants order-execution authority. Desktop OAuth stores credentials in DSH's credential manager; standalone terminal commands and native owners encrypt new credentials with AES-256-GCM (master key in macOS Keychain or operator-supplied protected key file on headless hosts).
+5. Native Paper, Demo, Testnet, and Mainnet account owners run as separate loopback Python processes. Launchers pass credentials and individually approved actions through separate inherited pipes or FIFOs.
+6. Mainnet execution (`env: live`) starts protected, rejects OAuth grants that include wallet-transfer permissions, requires local operator takeover for the first real order, and restricts unattended cycles to at most one bounded proposal per cycle from the owner's immutable reviewed strategy roster. Same-direction reductions and flattening use capped reduce-only IOC orders; position reversal in a single cycle is refused.
+7. News, Hacker News comments, GitHub code/READMEs, uploaded files, and LLM responses are treated as untrusted data. Generated JavaScript research candidates run only via `sandbox:run` inside a network-disabled, read-only, non-root Docker container pinned to an immutable Node.js image digest.
+8. CI and unit tests never connect to Mainnet or submit live orders.
+
+---
+
+## 2. Environments and Data Sources
+
+- **Testnet (`env: testnet`, default)**: Ordinary dashboard charts read public Mainnet prices; the instruments/watchlist panel, AI research team, and `quant-engine` read public Testnet data. Native execution requires `quant-engine-testnet`, an expiring launcher grant, and reviewed strategy evidence. State root: `$DSH_HOME/bybit-quant/` (or `testnet/`).
+- **Internal Paper (`internal_paper`, opt-in)**: Legacy JS simulation reads public Mainnet prices into `state.json`; continuous native synthetic service (`quant-engine-paper`) runs Nautilus `TradingNode` with synthetic quotes refreshed every 60 seconds and a migrated SQLite/PostgreSQL database. Native order tools require explicit `paperControlEnabled` and one-time DSH approval.
+- **Demo (`env: demo`, opt-in)**: Dashboard reads signed Demo account book, recent fills, and paged order/fill history from `quant-engine-demo` (never falling back to internal paper). Native IOC limit orders, cancellations, and fixed-quantity conditional exits require local launcher approval. Emergency stop requires a separate `demoEntryControlSocket` and one-time DSH approval. State root: `$DSH_HOME/bybit-quant/demo/`.
+- **Mainnet (`env: live`, disabled by default)**: Read-only `quant-engine-mainnet-preflight` verifies subaccount UID, trade-only scope, UTA 2.0 cross margin, available USDT margin, and instrument rules (`order_submission_allowed: false`). `quant-engine-mainnet-owner` starts protected and requires Alembic revision `>= 0035_mainnet_proposal_timing`, explicit activation, local first-order takeover, and separate control/proposal sockets. State root: `$DSH_HOME/bybit-quant/live/`.
+- **Offline Backtest (`backtest`)**: Deterministic historical replay in NautilusTrader `1.231.0` over recorded JSON/Parquet archives with optional research artifact/model registry DB (`>= 0027_strategy_backtest_results`).
+
+---
+
+## 3. Monorepo Layout (9 Nx-Discoverable Projects)
+
+- `apps/dsh-plugin` (`@bybit-quant/dsh-plugin`): DSH Host, React browser dashboard client, tools, six bilingual DSH skills, OAuth/credential/backup/sandbox CLIs, Cordis patch (`cordis.patch.yml`).
+- `packages/ts/quant-contracts` (`@bybit-quant/quant-contracts`): Shared TypeScript market and indicator DTOs.
+- `packages/ts/quant-api-client` (`@bybit-quant/quant-api-client`): OpenAPI-generated engine and owner SDK with Ajv runtime validation (`createTradingReadClient`, `createDshApiClient`, SSE `Last-Event-ID`, HTTP `409` on obsolete cursor).
+- `python/apps/quant-engine` (`bybit-quant-engine`): Public market engine, research CLI, native paper service, Demo/Testnet/Mainnet account owners, and operator launchers.
+- `python/packages/quant-data` (`bybit-quant-data`): SQLAlchemy models, Alembic migrations, SHA-256 verified SQLite backup/restore, PostgreSQL support, and idempotent command/audit ledgers.
+- `python/packages/quant-risk` (`bybit-quant-risk`): Pure deterministic Decimal risk veto engine with zero exchange or network access.
+- `python/packages/quant-execution` (`bybit-quant-execution`): NautilusTrader `1.231.0` replay, isolated order-lifecycle sandboxes, and gated native adapters (`MIT AND LGPL-3.0-only`).
+- `python/packages/quant-portfolio` (`bybit-quant-portfolio`): Deterministic target-exposure planning without exchange authority.
+- `python/packages/quant-strategies` (`bybit-quant-strategies`): Deterministic strategy families.
+
+Handwritten source files are kept under 500 lines each, with strict TypeScript (no `any`) and Pyright/Ruff-checked Python.
+
+---
+
+## 4. Bundled DSH Skills and Tools
+
+Six bilingual (EN/ZH) skills in `apps/dsh-plugin/skills/`:
+1. `bybit-quant-operations`: Diagnose Bundle health, environment configuration, account reads, and service status.
+2. `quantitative-market-analysis`: Review instruments, liquidity, order-book quality, indicators, and sentiment.
+3. `quantitative-strategy-research`: Form and test falsifiable hypotheses with scoped research evidence.
+4. `quantitative-backtesting`: Compare Nautilus backtests with explicit costs, funding, and chronological splits.
+5. `portfolio-risk-management`: Audit reconciled exposure, order reservations, drawdown references, and protected state.
+6. `algorithm-repository-audit`: Verify pinned upstream code, tests, licenses, and compatibility.
+
+Tool groups:
+- **Bybit V5 read-only**: `bybit_test_connection`, `bybit_get_account`, `bybit_list_instruments`, `bybit_get_market_data`, `bybit_get_positions`, `bybit_get_orders`, plus compatibility tools `bybit_market`, `bybit_instruments`, `bybit_account`.
+- **Market analysis & local paper**: `quant_signals`, `quant_backtest`, `quant_watchlist`, `quant_analyze_market`, `quant_detect_market_regime`, `quant_paper`, `quant_brief`, `quant_decide`, `quant_review`, `bybit_trade` (preview-only).
+- **AI research & repository verification**: `quant_start_research_team`, `quant_get_research_team`, `quant_analyze_sentiment`, `quant_get_research_reference` (14 reviewed GitHub repositories, 26 snapshots, 131 verified paths with independent SHA-256 and license proofs).
+- **Engine & strategy research**: `quant_get_engine_status`, `quant_get_market_snapshot`, `quant_get_market_orderbook`, `quant_get_market_liquidations`, `quant_get_market_trades`, `quant_get_instrument_metadata`, `quant_get_venue_strategy_evidence`, `quant_list_strategies`, `quant_get_strategy_details`, `quant_run_backtest`, `quant_compare_strategies`, `quant_get_strategy_performance`, `quant_select_strategy`, `quant_research_factor`, `quant_generate_strategy_candidate`, `quant_evaluate_strategy_candidate`, `quant_evaluate_model`, `quant_get_research_report`.
+- **Ledgers & owner controls**: `quant_get_portfolio`, `quant_get_positions`, `quant_get_orders`, `quant_get_paper_status`, `quant_start_paper`, `quant_stop_paper`, `quant_submit_paper_order`, `quant_get_paper_command`, `quant_start_paper_trading`, `quant_stop_trading`, `quant_emergency_stop`, `quant_get_demo_observation`, `quant_get_demo_order`, `quant_get_demo_cancellation`, `quant_get_testnet_observation`, `quant_get_testnet_strategy_plan`, `quant_request_testnet_strategy`, `quant_get_testnet_strategy_receipt`, `quant_get_mainnet_observation`, `quant_get_mainnet_strategy_plan`, `quant_request_mainnet_strategy`, `quant_get_mainnet_strategy_receipt`, `quant_enable_live_trading`, `quant_reduce_mainnet_position`.
+
+OpenAPI v1 contracts (`contracts/openapi/`):
+- `quant-engine.v1.json`, `quant-paper.v1.json`, `quant-demo.v1.json`, `quant-testnet.v1.json`, `quant-mainnet.v1.json`, `quant-dsh.v1.json`.
+
+---
+
+## 5. Strategy Families and Research Workflows
+
+- **Closed-candle strategies (6)**: Trend strength, rate of change, multi-timeframe momentum, statistical mean reversion, volatility expansion, volatility regimes.
+- **Allocation & composite**: Fixed-USDT scheduled DCA (offline research) and weighted-agreement Ensemble.
+- **Market-event strategies (5)**: Funding basis, open-interest momentum, liquidation imbalance, order-book imbalance, trade volume profile (`quant-engine-research venue-capture` / `venue-replay`).
+- **Passive order-book strategies**: Grid and Market Making on captured depth/trade tapes.
+- **Relative-value**: Statistical-arbitrage pair of two USDT perpetuals (`--pair-dataset`).
+- **Factor, ML, RL & margin studies**: Chronological Alpha158 factors, parameter sensitivity grids (optional VectorBT shortlist), purged 5-factor ridge baseline, optional Qlib Alpha158 studies, combinatorially purged development paths, Double Q-learning (`quant-engine-rl-study`), leveraged margin replay (`quant-engine-margin-replay`), supervised scheduled Testnet model review worker, prospective candidate paper trials (`candidate-paper-trial`), and scoped Testnet approval/rollback (`approve-candidate`).
+
+---
+
+## 6. Installation and Verification Commands
+
+### Install from verified CI artifact ZIP
+
+```sh
+sha256sum --check SHA256SUMS
+# macOS: shasum -a 256 --check SHA256SUMS
+```
+
+Install `bybit-quant-dsh-plugin-1.8.6.tgz` via DeepSeek Harness **Plugins → Install Bundle**. Install the standalone Python engine into a fresh Python 3.12 environment:
+
+```sh
+uv venv --python 3.12 .venv/bybit-native
+uv pip install --python .venv/bybit-native/bin/python --no-deps --require-hashes -r native-runtime-requirements.txt
+uv pip install --python .venv/bybit-native/bin/python --no-deps ./bybit_quant_*.whl
+.venv/bybit-native/bin/python -I -m quant_engine.bybit_mainnet_launcher preflight --help
+.venv/bybit-native/bin/quant-engine-research --help
+```
+
+### Build and verify from source
+
+```sh
+pnpm install --frozen-lockfile
+uv sync --project python --locked --all-groups
+pnpm run verify
+pnpm run typecheck:tests
+pnpm --filter @bybit-quant/dsh-plugin run test:panel
+pnpm python:lint && pnpm python:typecheck && pnpm python:test
+pnpm run security:secrets && pnpm run security:deps
+```
+
+### Build the finite CI download set locally
+
+```sh
+uv sync --project python --locked --all-groups --extra postgres --extra vectorbt --extra qlib
+artifact_dir="$(mktemp -d)/downloads"
+node scripts/ci-artifacts.ts --output "$artifact_dir"
+```
+
+### Disposable DSH Plugin Manager lifecycle check
+
+```sh
+pnpm --dir apps/dsh-plugin run bundle:lifecycle
+```
+
+---
+
+## 7. Measured Evidence and Open Limits
+
+- **4-week frozen out-of-sample BTCUSDT/ETHUSDT dynamic selector**: `-0.895%` average return after execution costs vs. `0%` cash and `+1.722%` same-budget passive long (`sdd/reports/evidence/selector-replay-1.7.2-2026-12-03.json`). Supports research/paper use; fell short of live admission benchmarks.
+- **Repository source verification vs. ordinary chat**: In the five-question Qwen3-4B check, ordinary chat substantiated `0/4` positive cases without the verifier (`sdd/reports/ACCEPTANCE_1_7_6_2026-12-03.md`).
+- **Historical Mainnet OAuth check**: Signed reads and `16.6488 USDT` margin simulation succeeded with zero orders placed; transfer-scoped OAuth grant was correctly refused by the owner (`sdd/reports/ACCEPTANCE_2026-12-03.md`).
+- **Disposable lifecycle verification**: Passed on DSH `0.2.3-alpha.2` with Node.js `24.22.3` (`sdd/reports/BUILD_REPORT_DSH_ALPHA_LIFECYCLE.md`).
+- **Open venue acceptance**: Live venue fill acceptance remains open on Testnet (signed order preview returned Bybit code `10024`), Demo, and Mainnet (first real order requires local operator takeover). See `sdd/reviews/FINAL_ACCEPTANCE_AUDIT.md`.
+- **Platform notes**: Upstream `nautilus-trader 1.231.0` Apple Silicon CPython 3.12 wheel targets macOS 26+ (macOS 15 falls back to an upstream sdist missing a Cargo workspace member). Locked `uv` workspace overrides `fsspec 2026.2.0` to `2026.6.0` for `PYSEC-2026-4217`.

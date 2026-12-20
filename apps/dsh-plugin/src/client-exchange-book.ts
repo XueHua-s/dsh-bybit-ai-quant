@@ -49,6 +49,8 @@ function decodeBook(value: unknown, environment: Exchange, now: number) {
   } as const
 }
 
+const amount = (value: string | null | undefined, unit = '') => (value == null ? '—' : `${value}${unit}`)
+
 export function exchangeBookPanel(react: Pick<typeof React, 'createElement' | 'useState' | 'useEffect'>) {
   const h = react.createElement
   const useObservation = observationHook(react)
@@ -67,7 +69,6 @@ export function exchangeBookPanel(react: Pick<typeof React, 'createElement' | 'u
     const data = state.phase === 'observed' ? state.data : null
     const label = t(environment === 'mainnet' ? 'envLive' : environment === 'testnet' ? 'envTestnet' : 'envDemo')
     const orderSide = (side: 'buy' | 'sell') => t(side === 'buy' ? 'sideBuy' : 'sideSell')
-    const amount = (value: string | null | undefined, unit = '') => (value == null ? '—' : `${value}${unit}`)
     const id = (value: string) => h('code', { className: 'bq-account-id' }, value)
     const table = (
       title: string,

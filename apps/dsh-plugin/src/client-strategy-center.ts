@@ -315,8 +315,8 @@ export function strategyCenter(react: Runtime) {
           result.data.dataset.assumptions_sha256 === selectedArchive?.assumptions_sha256 &&
           result.data.replays.length === expected.length &&
           result.data.replays.every(
-            (ref, index) =>
-              ref.strategy_id === expected[index]?.strategy_id && ref.version === expected[index]?.version,
+            (ref, rowIndex) =>
+              ref.strategy_id === expected[rowIndex]?.strategy_id && ref.version === expected[rowIndex]?.version,
           )
         ) {
           setRunStatus(null)

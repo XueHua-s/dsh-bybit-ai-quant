@@ -170,7 +170,10 @@ try {
     const request = view.requests.at(-1)!
     assert.equal(request.init.method, 'POST')
     assert.equal(new Headers(request.init.headers).get('x-bybit-quant-action'), 'run-replay')
-    assert.equal(view.requests.filter((row) => row.init.method === 'POST').at(-1), request)
+    assert.equal(
+      view.requests.findLast((row) => row.init.method === 'POST'),
+      request,
+    )
     return request
   }
   const pending = runBacktest()

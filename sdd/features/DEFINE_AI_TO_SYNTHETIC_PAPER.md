@@ -12,7 +12,7 @@
 | **Status** | Ready for Design |
 | **Clarity Score** | 14/15 |
 
-This Define is a prerequisite slice of the complete Bybit AI Quant platform. It does not claim a complete DSH unattended trader, Testnet/Mainnet capability, official Plugin Manager lifecycle, or production readiness. The authoritative architecture brief is `/Users/litlesnow/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt` (read 2026-11-20, 1,974 lines). The companion design is `sdd/features/DESIGN_AI_TO_SYNTHETIC_PAPER.md`.
+This Define is a prerequisite slice of the complete Bybit AI Quant platform. It does not claim a complete DSH unattended trader, Testnet/Mainnet capability, official Plugin Manager lifecycle, or production readiness. The authoritative architecture brief is `$HOME/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt` (read 2026-11-20, 1,974 lines). The companion design is `sdd/features/DESIGN_AI_TO_SYNTHETIC_PAPER.md`.
 
 ## Problem Statement
 

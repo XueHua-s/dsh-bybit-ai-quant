@@ -45,6 +45,8 @@ jobs:
       - run: uv sync --project python --locked --all-groups
       - name: Workspace build, Oxlint, Oxfmt, type checks, and SDK
         run: pnpm run verify
+      - name: Check panel layout and interactions in Chrome with isolated fixtures
+        run: pnpm --filter @bybit-quant/dsh-plugin run test:panel
       - name: Verify the DSH and native credential readers with an external secret
         env:
           BYBIT_QUANT_TEST_VAULT_BACKEND: file

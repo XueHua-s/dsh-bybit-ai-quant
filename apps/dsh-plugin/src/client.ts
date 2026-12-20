@@ -1,3 +1,4 @@
+import { bookTables } from './client-book-tables.js'
 import { enginePanel } from './client-engine.js'
 import { exchangeBookPanel } from './client-exchange-book.js'
 import { mainnetPanel } from './client-mainnet.js'
@@ -7,7 +8,8 @@ import { strategyCenter } from './client-strategy-center.js'
 import { riskPanel, prepareRiskDraft } from './client-risk.js'
 import { settingsPanel } from './client-settings.js'
 import { marketViewControls } from './client-market-view.js'
-import { marketSourceRow } from './client-market-source.js'
+import { quotePanel } from './client-quote.js'
+import { jumpToPanel, panelNavigation } from './client-navigation.js'
 import { paperPanel } from './client-paper.js'
 import { readinessPanel } from './client-readiness.js'
 type ReactRuntime = typeof import('react')
@@ -34,14 +36,15 @@ declare global {
  */
 import { en, zh } from './client-assets.js'
 import { CSS } from './client-styles.js'
-import { fmtPct, fmtPrice, fmtQty, fmtUsd, tone } from './client-format.js'
+import { fmtPct, fmtUsd, tone } from './client-format.js'
 
 window.__ModuleLoader__.load({
   id: '@bybit-quant/dsh-plugin',
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const EnginePanel = enginePanel(React)
+    const { positions, fills } = bookTables(h)
+    const EnginePanel: import('react').ComponentType<{ t: Translate }> = enginePanel(React)
     const ExchangeBookPanel = exchangeBookPanel(React)
     const MainnetPanel = mainnetPanel(React)
     const InstrumentsPanel = instrumentsPanel(React)
@@ -49,9 +52,9 @@ window.__ModuleLoader__.load({
     const StrategyCenter = strategyCenter(React)
     const RiskPanel = riskPanel(React)
     const SettingsPanel = settingsPanel(React)
-    const PaperPanel = paperPanel(React)
+    const PaperPanel: import('react').ComponentType<{ t: Translate }> = paperPanel(React)
     const ReadinessPanel = readinessPanel(React)
-    const { useCallback, useState } = React
+    const { useState } = React
     const { CandleChart, Sparkline } = chartComponents(React)
     const { AiPanel, Stat } = aiSummaryComponents(React, Sparkline)
     const useSnapshot = snapshotHook(React)
@@ -61,7 +64,8 @@ window.__ModuleLoader__.load({
     /** Sidebar entry id; also the key of the main panel it opens. */
     const PANEL_ID = 'bybit-quant'
     const MarketViewControls = marketViewControls(React)
-    const MarketSource = marketSourceRow(React)
+    const QuotePanel = quotePanel(React, CandleChart)
+    const PanelNavigation = panelNavigation(React)
 
     /** The panel itself. */
     function Panel(props: PanelProps) {
@@ -79,21 +83,14 @@ window.__ModuleLoader__.load({
         ...(props.initial === undefined ? {} : { initial: props.initial }),
       })
       const data = snapshot.data
-      const ticker = data?.ticker
       const paper = data?.paper
       const backtest = data?.lastBacktest
       const signal = data?.lastSignal
-      const klines = data?.klines ?? []
       const profile = snapshot.profile
       const env = profile?.env
       const missing = t(snapshot.loading ? 'loading' : 'snapshotUnavailable')
       const unobserved = h('div', { className: 'bq-empty' }, missing)
       const envLabels = { live: 'envLive', testnet: 'envTestnet', demo: 'envDemo' }
-
-      const applySymbol = useCallback(() => {
-        const next = draft.trim().toUpperCase()
-        if (next !== '' && next !== symbol) setSymbol(next)
-      }, [draft, symbol])
 
       const content = h(
         'div',
@@ -103,7 +100,12 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'bq-head' },
-          h('h1', { className: 'bq-title' }, t('title')),
+          h(
+            'div',
+            { className: 'bq-intro' },
+            h('h1', { className: 'bq-title' }, t('title')),
+            h('p', { className: 'bq-sub' }, t('subtitle')),
+          ),
           h(
             'div',
             { className: 'bq-badges' },
@@ -126,107 +128,74 @@ window.__ModuleLoader__.load({
               ),
             typeof profile?.hasKeys === 'boolean' &&
               h('span', { className: 'bq-badge' }, t(profile.hasKeys ? 'keysOn' : 'keysOff')),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'bq-button bq-refresh',
+              disabled: snapshot.loading,
+              'aria-busy': snapshot.loading,
+              onClick: () => setNonce((value) => value + 1),
+            },
             h(
-              'button',
-              { type: 'button', className: 'bq-button', onClick: () => setNonce((value) => value + 1) },
-              t('refresh'),
+              'svg',
+              {
+                width: 15,
+                height: 15,
+                viewBox: '0 0 24 24',
+                fill: 'none',
+                stroke: 'currentColor',
+                strokeWidth: 1.8,
+                strokeLinecap: 'round',
+                strokeLinejoin: 'round',
+                'aria-hidden': true,
+              },
+              h('path', { d: 'M20 11A8 8 0 1 0 18 18M20 4v7h-7' }),
             ),
+            snapshot.loading ? t('marketRefreshing') : t('refresh'),
           ),
         ),
-        h(
-          'p',
-          { className: 'bq-sub' },
-          `${t('subtitle')}${snapshot.at > 0 ? ` · ${t('updated')} ${new Date(snapshot.at).toLocaleTimeString()}` : ''}`,
-        ),
+        h(PanelNavigation, { t, account: env !== undefined }),
 
         snapshot.error !== null &&
           h(
             'div',
             { className: 'bq-error', role: 'alert' },
             h('div', { className: 'bq-error-title' }, t('errorFetch')),
-            h('div', null, snapshot.error),
+            h(
+              'div',
+              null,
+              snapshot.error === 'refreshTimeout' || snapshot.error === 'invalidSnapshot'
+                ? t(snapshot.error)
+                : snapshot.error,
+            ),
             h('div', { className: 'bq-hint' }, t(data?.ok === false ? 'errorMarket' : 'errorRoute')),
           ),
 
-        h(MarketViewControls, {
-          draft,
-          category,
-          interval,
-          candidates: data?.aiCandidatePool?.status === 'fresh' ? data.aiCandidatePool.candidates : [],
-          t,
-          onDraftChange: setDraft,
-          onApplySymbol: applySymbol,
-          onCategoryChange: setCategory,
-          onIntervalChange: setIntervalValue,
-        }),
-
-        h(MarketSource, { data, loading: snapshot.loading, t }),
-        ticker !== undefined
-          ? h(
-              'div',
-              { className: 'bq-price-row' },
-              h('div', { className: 'bq-price' }, fmtPrice(ticker.last)),
-              h(
-                'div',
-                { className: 'bq-price-meta' },
-                h(
-                  'div',
-                  { className: 'bq-meta-item' },
-                  h('span', { className: 'bq-meta-label' }, t('change24h')),
-                  h('span', { className: `bq-meta-value ${tone(ticker.change24hPct)}` }, fmtPct(ticker.change24hPct)),
-                ),
-                h(
-                  'div',
-                  { className: 'bq-meta-item' },
-                  h('span', { className: 'bq-meta-label' }, t('high24h')),
-                  h('span', { className: 'bq-meta-value' }, fmtPrice(ticker.high24h)),
-                ),
-                h(
-                  'div',
-                  { className: 'bq-meta-item' },
-                  h('span', { className: 'bq-meta-label' }, t('low24h')),
-                  h('span', { className: 'bq-meta-value' }, fmtPrice(ticker.low24h)),
-                ),
-                h(
-                  'div',
-                  { className: 'bq-meta-item' },
-                  h('span', { className: 'bq-meta-label' }, t('volume24h')),
-                  h('span', { className: 'bq-meta-value' }, `${fmtUsd(ticker.turnover24h / 1e6, 1)}M`),
-                ),
-                ticker.fundingRate === undefined
-                  ? null
-                  : h(
-                      'div',
-                      { className: 'bq-meta-item' },
-                      h('span', { className: 'bq-meta-label' }, t('funding')),
-                      h(
-                        'span',
-                        { className: `bq-meta-value ${tone(ticker.fundingRate)}` },
-                        fmtPct(ticker.fundingRate, 4),
-                      ),
-                    ),
-              ),
-            )
-          : unobserved,
-
         h(
           'div',
-          { className: 'bq-card', style: { marginTop: '12px' } },
-          h(
-            'div',
-            { className: 'bq-legend' },
-            h('span', null, 'MA20'),
-            h('span', null, 'MA50'),
-            h('span', null, `${klines.length} ${t('captionBars')}`),
-          ),
-          h(CandleChart, { klines, interval, t, aria: t('chartAria') }),
-        ),
+          { className: 'bq-card bq-market' },
+          h(MarketViewControls, {
+            symbol,
+            draft,
+            category,
+            interval,
+            candidates: data?.aiCandidatePool?.status === 'fresh' ? data.aiCandidatePool.candidates : [],
+            t,
+            onDraftChange: setDraft,
+            onApplySymbol: setSymbol,
+            onCategoryChange: setCategory,
+            onIntervalChange: setIntervalValue,
+          }),
 
+          h(QuotePanel, { t, data, symbol, interval, loading: snapshot.loading, at: snapshot.at }),
+        ),
         h(InstrumentsPanel, { t }),
         h(ResearchPanel, { t }),
         h(StrategyCenter, { t }),
-        h(RiskPanel, { key: `risk:${env ?? 'unknown'}`, t, prepareEmergency: props.prepareEmergency }),
-        h(SettingsPanel, { t }),
+        h(RiskPanel, { key: 'risk:' + snapshot.profileRevision, t, prepareEmergency: props.prepareEmergency }),
+        h(SettingsPanel, { key: 'settings:' + snapshot.profileRevision, t }),
         env === 'live' || env === 'testnet' || env === 'demo'
           ? h(ExchangeBookPanel, {
               key: `exchange-book:${env}`,
@@ -259,75 +228,15 @@ window.__ModuleLoader__.load({
                       valueClass: tone(paper.totalReturnPct),
                     }),
                   ),
+                  paper.positions.some((position) => position.staleMark) &&
+                    h('p', { className: 'bq-hint' }, t('estimatedEquity')),
                   paper.positions.length === 0
                     ? h('div', { className: 'bq-empty' }, t('noPositions'))
-                    : h(
-                        'table',
-                        { className: 'bq-table' },
-                        h(
-                          'thead',
-                          null,
-                          h(
-                            'tr',
-                            null,
-                            h('th', null, t('colSymbol')),
-                            h('th', { className: 'bq-num' }, t('colQty')),
-                            h('th', { className: 'bq-num' }, t('colAvg')),
-                            h('th', { className: 'bq-num' }, t('colMark')),
-                            h('th', { className: 'bq-num' }, t('colPnl')),
-                          ),
-                        ),
-                        h(
-                          'tbody',
-                          null,
-                          paper.positions.map((position, positionIndex) =>
-                            h(
-                              'tr',
-                              { key: position.key ?? `${position.symbol}-${positionIndex}` },
-                              h(
-                                'td',
-                                null,
-                                position.symbol,
-                                h('span', { className: 'bq-meta-label' }, ` ${position.category}`),
-                              ),
-                              h('td', { className: 'bq-num' }, fmtQty(position.qty)),
-                              h('td', { className: 'bq-num' }, fmtPrice(position.avgPrice)),
-                              h('td', { className: 'bq-num' }, fmtPrice(position.markPrice)),
-                              h(
-                                'td',
-                                { className: `bq-num ${tone(position.unrealizedPnlUsd)}` },
-                                `${fmtUsd(position.unrealizedPnlUsd)} (${fmtPct(position.unrealizedPnlPct ?? 0)})`,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  h('div', { className: 'bq-hint', style: { marginTop: '10px' } }, t('recentTrades')),
+                    : positions(paper.positions, t, 'paper'),
+                  h('h3', { className: 'bq-fills-title' }, t('recentTrades')),
                   paper.recentTrades.length === 0
                     ? h('div', { className: 'bq-empty' }, t('noTrades'))
-                    : h(
-                        'table',
-                        { className: 'bq-table' },
-                        h(
-                          'tbody',
-                          null,
-                          paper.recentTrades.map((trade, index) =>
-                            h(
-                              'tr',
-                              { key: `${trade.time}-${index}` },
-                              h(
-                                'td',
-                                { className: trade.side === 'buy' ? 'bq-up' : 'bq-down' },
-                                trade.side === 'buy' ? t('sideBuy') : t('sideSell'),
-                              ),
-                              h('td', null, trade.symbol),
-                              h('td', { className: 'bq-num' }, fmtQty(trade.qty)),
-                              h('td', { className: 'bq-num' }, fmtPrice(trade.price)),
-                              h('td', { className: 'bq-num' }, new Date(trade.time).toLocaleTimeString()),
-                            ),
-                          ),
-                        ),
-                      ),
+                    : fills(paper.recentTrades, t),
                 ),
           ),
           h(
@@ -398,7 +307,7 @@ window.__ModuleLoader__.load({
 
         h(
           'div',
-          { className: 'bq-card', style: { marginTop: '12px' } },
+          { className: 'bq-card bq-ai' },
           h('h2', { className: 'bq-card-title' }, t('aiTitle'), h('span', null, t('aiSub'))),
           data?.ai === undefined ? unobserved : h(AiPanel, { ai: data.ai, t }),
         ),
@@ -408,8 +317,8 @@ window.__ModuleLoader__.load({
           { className: 'bq-system-details' },
           h('summary', null, t('systemDetails')),
           env === 'live' ? h(MainnetPanel, { t }) : null,
-          h(EnginePanel),
-          h(PaperPanel),
+          h(EnginePanel, { t }),
+          h(PaperPanel, { t }),
           data?.automation === undefined ? unobserved : h(ReadinessPanel, { data, t }),
         ),
 
@@ -425,6 +334,16 @@ window.__ModuleLoader__.load({
                   : 'hint',
             ),
           ),
+        h(
+          'button',
+          {
+            className: 'bq-top',
+            type: 'button',
+            onClick: (event: import('react').MouseEvent<HTMLButtonElement>) => jumpToPanel(event.currentTarget, 'top'),
+          },
+          t('backToTop'),
+          h('span', { 'aria-hidden': true }, ' ↑'),
+        ),
       )
       // DSH clips the center column. Keep the scroll region at the slot edge even on wide screens.
       return h('div', { className: 'bq-viewport', role: 'region', 'aria-label': t('title'), tabIndex: 0 }, content)

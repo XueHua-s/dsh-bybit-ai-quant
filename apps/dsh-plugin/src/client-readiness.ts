@@ -122,7 +122,7 @@ export function readinessPanel(react: ReactSubset) {
           : `${lastRun.outcome === 'failed' ? t('readinessCycleFailed') : t('readinessCycleCompleted')} · ${lastRun.decisionsRecorded} · ${receiptStatus} · ${new Date(lastRun.completedAt).toLocaleString()}`
     return h(
       'section',
-      { className: 'bq-card bq-readiness', style: { marginTop: '12px' }, 'aria-label': t('readinessTitle') },
+      { className: 'bq-card bq-readiness', 'aria-label': t('readinessTitle') },
       h('h2', { className: 'bq-card-title' }, t('readinessTitle')),
       h(
         'div',

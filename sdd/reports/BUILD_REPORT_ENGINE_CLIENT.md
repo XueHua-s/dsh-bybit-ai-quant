@@ -68,7 +68,7 @@ Parent-assigned independent SDK review reported build/typecheck/drift check and 
 
 ## Integration gate failure and correction
 
-Parent real `pnpm run verify` failed exit 1 at the SDK Nx build because nested pnpm package-manager switching attempted `/Users/litlesnow/Library/pnpm/.tools/pnpm/12.6.0/bin/pnpm` and failed ENOEXEC. This invalidated the initial integration gate. SDK Nx targets now execute root-relative tsc/node/oxlint/Vitest directly; test explicitly depends on SDK build. No global package-manager configuration changed. Fresh `NX_DAEMON=false NX_ISOLATE_PLUGINS=false pnpm exec nx run-many -t build,typecheck,test,lint,generate:check --projects=@bybit-quant/quant-api-client --skip-nx-cache` ran with authorized escalation: exit 0, all 5 tasks succeeded, cache skipped. Full aggregate remains parent-owned and is not green until rerun.
+Parent real `pnpm run verify` failed exit 1 at the SDK Nx build because nested pnpm package-manager switching attempted `$HOME/Library/pnpm/.tools/pnpm/12.6.0/bin/pnpm` and failed ENOEXEC. This invalidated the initial integration gate. SDK Nx targets now execute root-relative tsc/node/oxlint/Vitest directly; test explicitly depends on SDK build. No global package-manager configuration changed. Fresh `NX_DAEMON=false NX_ISOLATE_PLUGINS=false pnpm exec nx run-many -t build,typecheck,test,lint,generate:check --projects=@bybit-quant/quant-api-client --skip-nx-cache` ran with authorized escalation: exit 0, all 5 tasks succeeded, cache skipped. Full aggregate remains parent-owned and is not green until rerun.
 
 ## Issues Encountered
 

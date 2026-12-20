@@ -14,7 +14,7 @@ export async function checkRepositoryEvidenceUi(): Promise<void> {
   try {
     for (const dictionary of [enRepository, zhRepository]) {
       const t = (key: string) => dictionary[key as keyof typeof dictionary] ?? key
-      let activate: (active: boolean) => void = () => {}
+      let activate!: (active: boolean) => void
       const view = browserStatusHarness((runtime) => {
         const Component = repositoryEvidencePanel(runtime)
         return () => {

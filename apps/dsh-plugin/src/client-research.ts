@@ -19,6 +19,8 @@ const errorLabels: Record<Extract<ResearchPanelResponse, { ok: false }>['code'],
   unavailable: 'researchUnavailable',
 }
 const forecastErrorFormat = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 })
+const date = (time: number) => new Date(time).toLocaleString()
+const percentage = (amount: number) => `${(100 * amount).toFixed(1)}%`
 
 function followUpCriteria(check: ResearchFollowUp['check'], t: Translate): string {
   switch (check.kind) {
@@ -116,6 +118,10 @@ export function researchPanel(react: Pick<typeof React, 'createElement' | 'useEf
 
     const result = view?.id === jobId ? view.result : null
     const job = result?.ok ? result.job : null
+    const requestedId = input.trim().toLowerCase()
+    const finding = result === null && requestedId === jobId
+    const latestPending = result === null && jobId === ''
+    const cannotFind = requestedId === '' || finding
     const proposal = job?.state === 'completed' ? job.proposal : null
     const provisional = job?.state !== 'completed' ? (job?.provisional_proposal ?? null) : null
     const status =
@@ -126,8 +132,6 @@ export function researchPanel(react: Pick<typeof React, 'createElement' | 'useEf
           : job === null
             ? 'researchEmpty'
             : `research_${job.state}`
-    const date = (time: number) => new Date(time).toLocaleString()
-    const percentage = (amount: number) => `${(100 * amount).toFixed(1)}%`
     function renderProposal(value: ResearchPanelProposal, draft: boolean) {
       return h(
         'div',
@@ -170,9 +174,15 @@ export function researchPanel(react: Pick<typeof React, 'createElement' | 'useEf
       )
     }
     function lookup(id: string) {
+      setInput(id)
       selectJob(id)
       setView(null)
       requestRefresh((value) => value + 1)
+    }
+    function openSource(id: string, button: HTMLButtonElement) {
+      // The originating report disappears on lookup. Keep focus in the same panel.
+      button.closest('.bq-research')?.querySelector<HTMLInputElement>(':scope > form input')?.focus()
+      lookup(id)
     }
 
     return h(
@@ -188,7 +198,7 @@ export function researchPanel(react: Pick<typeof React, 'createElement' | 'useEf
           className: 'bq-research-form',
           onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
             event.preventDefault()
-            lookup(input.trim().toLowerCase())
+            if (!cannotFind) lookup(requestedId)
           },
         },
         h(
@@ -199,21 +209,27 @@ export function researchPanel(react: Pick<typeof React, 'createElement' | 'useEf
             className: 'bq-input',
             type: 'text',
             spellCheck: false,
+            autoComplete: 'off',
+            autoCapitalize: 'none',
+            'aria-invalid': requestedId === jobId && result?.ok === false && result.code === 'invalid_job',
             maxLength: 36,
             value: input,
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => setInput(event.target.value),
           }),
         ),
-        h('button', { className: 'bq-button', type: 'submit', disabled: input.trim() === '' }, t('researchFindJob')),
+        h(
+          'button',
+          { className: 'bq-button', type: 'submit', disabled: cannotFind, 'aria-busy': finding && requestedId !== '' },
+          t('researchFindJob'),
+        ),
         h(
           'button',
           {
             className: 'bq-button',
             type: 'button',
-            onClick: () => {
-              setInput('')
-              lookup('')
-            },
+            disabled: latestPending,
+            'aria-busy': latestPending,
+            onClick: () => lookup(''),
           },
           t('researchLatest'),
         ),
@@ -321,8 +337,12 @@ export function researchPanel(react: Pick<typeof React, 'createElement' | 'useEf
                                 'button',
                                 {
                                   type: 'button',
+                                  className: 'bq-button',
                                   title: report.reviewed_follow_up.result_record_sha256,
-                                  onClick: () => lookup(report.reviewed_follow_up?.source_job_id ?? ''),
+                                  onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+                                    if (report.reviewed_follow_up)
+                                      openSource(report.reviewed_follow_up.source_job_id, event.currentTarget)
+                                  },
                                 },
                                 t('researchOpenReviewedFollowUp'),
                               ),
@@ -343,7 +363,14 @@ export function researchPanel(react: Pick<typeof React, 'createElement' | 'useEf
                 ),
               ),
             ),
-            renderResearchChallenge(h, job.thesis_review, t, lookup, job.state === 'running', job.challenge_activity),
+            renderResearchChallenge(
+              h,
+              job.thesis_review,
+              t,
+              openSource,
+              job.state === 'running',
+              job.challenge_activity,
+            ),
             proposal === null
               ? h('p', { className: 'bq-meta-label' }, t('researchNoFinalProposal'))
               : renderProposal(proposal, false),

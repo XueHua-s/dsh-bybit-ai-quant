@@ -10,7 +10,7 @@ export function renderResearchChallenge(
   h: typeof React.createElement,
   review: ChallengeView | undefined,
   t: Translate,
-  lookup: (id: string) => void,
+  openSource: (id: string, button: HTMLButtonElement) => void,
   running = false,
   activity?: ResearchRoleActivityView | null,
 ): React.ReactNode {
@@ -76,7 +76,12 @@ export function renderResearchChallenge(
           ),
           h(
             'button',
-            { type: 'button', onClick: () => lookup(observation.source_job_id) },
+            {
+              type: 'button',
+              className: 'bq-button',
+              onClick: (event: React.MouseEvent<HTMLButtonElement>) =>
+                openSource(observation.source_job_id, event.currentTarget),
+            },
             t('researchChallengeSourceJob'),
           ),
           h(

@@ -85,7 +85,7 @@ export function mainnetPanel(react: Pick<typeof React, 'createElement' | 'useSta
       h('div', { key }, h('span', { className: 'bq-meta-label' }, t(key)), h('strong', null, value))
     return h(
       'section',
-      { className: 'bq-card bq-readiness', style: { marginTop: '12px' }, 'aria-label': t('mainnetTitle') },
+      { className: 'bq-card bq-readiness', 'aria-label': t('mainnetTitle') },
       h('h2', { className: 'bq-card-title' }, t('mainnetTitle')),
       h(
         'p',
@@ -172,7 +172,13 @@ export function mainnetPanel(react: Pick<typeof React, 'createElement' | 'useSta
           ),
       h(
         'button',
-        { type: 'button', className: 'bq-button', disabled: state.phase === 'checking', onClick: check },
+        {
+          type: 'button',
+          className: 'bq-button',
+          disabled: state.phase === 'checking',
+          'aria-busy': state.phase === 'checking',
+          onClick: check,
+        },
         t('mainnetCheck'),
       ),
     )

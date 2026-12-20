@@ -12,7 +12,7 @@
 | **BRAINSTORM** | `sdd/features/BRAINSTORM_BYBIT_AI_QUANT.md` |
 | **DEFINE** | `sdd/features/DEFINE_BYBIT_AI_QUANT.md` |
 | **DESIGN** | `sdd/features/DESIGN_AI_STRATEGY_EVIDENCE.md` |
-| **Architecture source** | `/Users/litlesnow/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt` |
+| **Architecture source** | `$HOME/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt` |
 | **Status** | Blocked — implementation checks pass; prompt evaluation and broader product acceptance remain open |
 
 ## Mode Selection

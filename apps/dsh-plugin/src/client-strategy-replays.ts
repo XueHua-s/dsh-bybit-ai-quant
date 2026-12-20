@@ -29,7 +29,7 @@ export function strategyTable(
 ) {
   return h(
     'div',
-    { className: 'bq-account-scroll' },
+    { className: 'bq-account-scroll', tabIndex: 0, role: 'region', 'aria-label': title },
     h(
       'table',
       { className: 'bq-table', 'aria-label': title },

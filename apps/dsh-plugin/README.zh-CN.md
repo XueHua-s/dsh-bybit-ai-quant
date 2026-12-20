@@ -1,10 +1,16 @@
 # DeepSeek Harness 的 Bybit Quant 插件
 
-Bundle 1.8.5 · Python 引擎 0.5.5
+Bundle 1.8.6 · Python 引擎 0.5.5
 
 将归档保存在长期保留的目录，再从 DeepSeek Harness 的「插件」面板安装。Profile 会记录归档路径。打开「Bybit → 设置 → 使用 Bybit OAuth 连接」，按 UID 选择子账户。如果没有自动返回，请在五分钟内将本次页面的授权码填入「本次授权码」并兑换。只有已兑换的访问令牌才使用「已有兑换好的访问令牌」。请勿把授权信息发到聊天。新安装默认使用 Testnet。主网交易需要独立的原生执行进程和明确审批。
 
 上述 OAuth 连接不需要额外的配置 Bundle。安装、启用、替换和移除均由官方 **Plugin Manager** 管理。不要手改受管理的 Profile 文件。
+
+## 面板操作
+
+输入交易对后按 Enter 或选择「切换」，按 Esc 恢复当前交易对。行情筛选仅影响图表。选择 MA20 或 MA50 显示或隐藏均线。将焦点移到图表后，用左右方向键逐根查看，Home 和 End 定位首尾。点击顶部导航可展开分区，窄栏使用「跳转到面板」。账本表格可以独立横向滚动。
+
+设置中的连接状态、公开行情来源和交易审批各自独立。出现读取失败时可重试。不要将凭证、授权码或账户截图粘贴到聊天或公开问题中。
 
 ## 高级非秘密配置
 
@@ -27,9 +33,9 @@ Bundle 1.8.5 · Python 引擎 0.5.5
 
 主网运行时，请在新的 Python 3.12 环境安装同一份已校验下载中的六个 wheel，保留原环境以便回退。引擎 0.5.5 需要 quant-execution 0.1.1 或更新版本，旧包可能缺少启动所需的代理模块。本次配套的 quant-data 0.2.2 使用 Alembic 迁移 `0035_mainnet_proposal_timing`。
 
-部署主网时，在浏览器以 Bybit 主账户完成授权，再按 UID 选择已有的 AI 子账户。使用「连接独立主网引擎」填写本机启动器的一次性码，生成供签名预检读取的加密文件。执行进程核对签名返回的权限，发现钱包划转等额外权限时拒绝接入。执行签名读取和保护启动期间保持调度关闭。[主网 OAuth 接入步骤](https://github.com/XueHua-s/dsh_bybit_plugin/blob/codex/bybit-ai-quant-sdd/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
+部署主网时，在浏览器以 Bybit 主账户完成授权，再按 UID 选择已有的 AI 子账户。使用「连接独立主网引擎」填写本机启动器的一次性码，生成供签名预检读取的加密文件。执行进程核对签名返回的权限，发现钱包划转等额外权限时拒绝接入。执行签名读取和保护启动期间保持调度关闭。[主网 OAuth 接入步骤](https://github.com/XueHua-s/dsh_bybit_plugin/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
 
-在本机完成首笔原生订单，核对交易所订单及成交与账本一致后，再启用无人值守调度。[主网执行手册](https://github.com/XueHua-s/dsh_bybit_plugin/blob/codex/bybit-ai-quant-sdd/docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
+在本机完成首笔原生订单，核对交易所订单及成交与账本一致后，再启用无人值守调度。[主网执行手册](https://github.com/XueHua-s/dsh_bybit_plugin/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
 
 普通图表、回测和本机模拟/AI 工具使用公开主网价格。Testnet 的品种/观察列表面板及研究团队使用公开 Testnet 行情。Demo/Live 的该面板使用主网公开行情。签名账户视图来自所选原生进程。安装 Bundle 不会自动启动独立 Python 行情或账户服务。
 

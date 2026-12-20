@@ -1,6 +1,7 @@
 export const zhSettings = {
   settingsTitle: '设置',
   settingsUnavailable: '暂时无法读取设置。',
+  settingsRetry: '重新读取设置',
   settingsEnvironment: '账户环境',
   settingsConnection: 'API 连接',
   settingsCheck: '检查 API 权限',
@@ -32,6 +33,9 @@ export const zhSettings = {
   settingsPermissionDetails: 'API 权限详情',
   settingsUnknown: '未知',
   settingsOAuthConnect: '使用 Bybit OAuth 连接',
+  settingsOAuthChecking: '正在读取 Bybit OAuth 连接状态…',
+  settingsOAuthUnavailable: '暂时无法确认 Bybit OAuth 连接状态。',
+  settingsOAuthRetry: '重新读取 OAuth 状态',
   settingsOAuthReconnect: '重新授权 Bybit OAuth',
   settingsOAuthOpen: '打开 Bybit 授权页面',
   settingsOAuthManualHelp:
@@ -91,6 +95,7 @@ export const zhSettings = {
 export const enSettings: Record<keyof typeof zhSettings, string> = {
   settingsTitle: 'Settings',
   settingsUnavailable: 'Settings are unavailable.',
+  settingsRetry: 'Reload settings',
   settingsEnvironment: 'Account environment',
   settingsConnection: 'API connection',
   settingsCheck: 'Check API permissions',
@@ -123,6 +128,9 @@ export const enSettings: Record<keyof typeof zhSettings, string> = {
   settingsPermissionDetails: 'API permission details',
   settingsUnknown: 'Unknown',
   settingsOAuthConnect: 'Connect with Bybit OAuth',
+  settingsOAuthChecking: 'Checking the Bybit OAuth connection…',
+  settingsOAuthUnavailable: 'Could not verify the Bybit OAuth connection.',
+  settingsOAuthRetry: 'Check OAuth status again',
   settingsOAuthReconnect: 'Reconnect Bybit OAuth',
   settingsOAuthOpen: 'Open Bybit authorization',
   settingsOAuthManualHelp:

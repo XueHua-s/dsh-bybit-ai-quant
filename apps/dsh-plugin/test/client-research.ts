@@ -42,6 +42,9 @@ try {
   event('details', 'onToggle', { currentTarget: { open: true } })
   const latest = view.requests[0]!
   assert.equal(latest.input, '/api/bybit-quant/research-team')
+  const latestButton = () => view.inspect().find((node) => node.props.children === enResearch.researchLatest)
+  const lookupButton = () => view.inspect().find((node) => node.props.type === 'submit')
+  assert.equal(latestButton()?.props.disabled, true)
   latest.respond({ ok: true, environment: 'testnet', job })
   await view.settle()
   assert.ok(view.summary().includes('Market analysis') && view.summary().includes('fixture / selected'))
@@ -51,7 +54,11 @@ try {
   event('form', 'onSubmit', { preventDefault() {} })
   const pending = view.requests.at(-1)!
   assert.equal(pending.input, `/api/bybit-quant/research-team?job=${first}`)
+  assert.equal(lookupButton()?.props.disabled, true)
+  event('form', 'onSubmit', { preventDefault() {} })
+  assert.equal(view.requests.at(-1), pending, 'pressing Enter again must not restart a pending lookup')
   event('input', 'onChange', { target: { value: second } })
+  assert.equal(lookupButton()?.props.disabled, false)
   event('form', 'onSubmit', { preventDefault() {} })
   assert.equal(pending.init.signal?.aborted, true)
   pending.respond({ ok: true, environment: 'testnet', job })
@@ -195,11 +202,35 @@ try {
     !view.inspect().some((node) => node.type === 'script' || Object.hasOwn(node.props, 'dangerouslySetInnerHTML')),
   )
   const originalCheck = view.inspect().find((node) => node.type === 'button' && node.props.title === '8'.repeat(64))
-  const openOriginal = originalCheck?.props.onClick as (() => void) | undefined
+  assert.equal(originalCheck?.props.className, 'bq-button')
+  const source = view.inspect().find((node) => node.props.children === enResearch.researchChallengeSourceJob)
+  assert.equal(source?.props.className, 'bq-button')
+  const openOriginal = originalCheck?.props.onClick as ((event: unknown) => void) | undefined
   assert.ok(openOriginal)
-  openOriginal()
+  let focused = false
+  openOriginal({
+    currentTarget: {
+      closest: () => ({
+        querySelector: () => ({
+          focus: () => {
+            focused = true
+          },
+        }),
+      }),
+    },
+  })
   view.render()
+  assert.equal(focused, true)
   assert.equal(view.requests.at(-1)?.input, `/api/bybit-quant/research-team?job=${first}`)
+  assert.equal(view.inspect().find((node) => node.type === 'input')?.props.value, first)
+  assert.equal(lookupButton()?.props.disabled, true)
+  view.requests.at(-1)!.respond({ ok: false, code: 'job_not_found' }, 404)
+  await view.settle()
+  assert.equal(lookupButton()?.props.disabled, false)
+  view.check()
+  view.render()
+  assert.equal(view.inspect().find((node) => node.type === 'input')?.props.value, '')
+  assert.equal(view.requests.at(-1)?.input, latest.input)
   event('details', 'onToggle', { currentTarget: { open: false } })
   assert.equal(archive.init.signal?.aborted, true)
   console.log(

@@ -152,9 +152,10 @@ export function riskPanel(react: Pick<typeof React, 'createElement' | 'useEffect
   }) {
     const [open, setOpen] = react.useState(false)
     const [refresh, refreshNow] = react.useState(0)
+    const [refreshing, setRefreshing] = react.useState(false)
     const [source, setSource] = react.useState<'account' | 'internal_paper'>('account')
     const [view, setView] = react.useState<RiskDashboard | 'unavailable' | null>(null)
-    const [draftFallback, setDraftFallback] = react.useState<string | null>(null)
+    const [draft, setDraft] = react.useState<{ environment: RiskEnvironment; prepared: boolean } | null>(null)
 
     react.useEffect(() => {
       if (!open) return
@@ -175,6 +176,7 @@ export function riskPanel(react: Pick<typeof React, 'createElement' | 'useEffect
           if (!response.ok) throw new Error('risk_unavailable')
           const data = (await response.json()) as RiskDashboard
           if (
+            typeof data.controlConfigured !== 'boolean' ||
             !['demo', 'testnet', 'mainnet', 'internal_paper'].includes(data.environment) ||
             !['demo', 'testnet', 'mainnet', 'internal_paper'].includes(data.accountEnvironment) ||
             data.environment !== (source === 'account' ? data.accountEnvironment : 'internal_paper') ||
@@ -183,11 +185,16 @@ export function riskPanel(react: Pick<typeof React, 'createElement' | 'useEffect
             (data.native !== null && data.native.environment !== data.environment)
           )
             throw new Error('risk_scope')
-          if (!controller.signal.aborted) setView(data)
+          if (controller.signal.aborted) return
+          setView(data)
+          if (!data.controlConfigured) setDraft(null)
         } catch {
-          if (!controller.signal.aborted) setView('unavailable')
+          if (controller.signal.aborted) return
+          setView('unavailable')
+          setDraft(null)
         }
-        if (!controller.signal.aborted) timer = setTimeout(() => void observe(), 8_000)
+        setRefreshing(false)
+        timer = setTimeout(() => void observe(), 8_000)
       }
       void observe()
       return () => {
@@ -197,6 +204,7 @@ export function riskPanel(react: Pick<typeof React, 'createElement' | 'useEffect
     }, [open, refresh, source])
 
     const data = view !== 'unavailable' ? view : null
+    const pending = view === null || refreshing
     const env = data?.environment
     const environmentLabel =
       env === 'mainnet' ? 'envLive' : env === 'testnet' ? 'envTestnet' : env === 'demo' ? 'envDemo' : 'riskPaper'
@@ -205,7 +213,15 @@ export function riskPanel(react: Pick<typeof React, 'createElement' | 'useEffect
       {
         id: 'bybit-quant-risk',
         className: 'bq-card bq-risk',
-        onToggle: (event: React.SyntheticEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open),
+        onToggle: (event: React.SyntheticEvent<HTMLDetailsElement>) => {
+          const visible = event.currentTarget.open
+          setOpen(visible)
+          if (!visible) {
+            setView(null)
+            setDraft(null)
+            setRefreshing(false)
+          }
+        },
       },
       h('summary', { className: 'bq-instrument-title' }, t('riskTitle')),
       h(
@@ -214,16 +230,18 @@ export function riskPanel(react: Pick<typeof React, 'createElement' | 'useEffect
         data === null ? null : h('strong', null, t(environmentLabel)),
         h(
           'label',
-          null,
-          t('riskLedger'),
+          { className: 'bq-field' },
+          h('span', { className: 'bq-label' }, t('riskLedger')),
           h(
             'select',
             {
+              className: 'bq-input',
               value: source,
               'aria-label': t('riskLedger'),
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
                 setView(null)
-                setDraftFallback(null)
+                setDraft(null)
+                setRefreshing(false)
                 setSource(event.target.value === 'internal_paper' ? 'internal_paper' : 'account')
               },
             },
@@ -233,9 +251,20 @@ export function riskPanel(react: Pick<typeof React, 'createElement' | 'useEffect
         ),
         h(
           'button',
-          { type: 'button', className: 'bq-button', onClick: () => refreshNow((value) => value + 1) },
+          {
+            type: 'button',
+            className: 'bq-button',
+            disabled: pending,
+            'aria-busy': pending,
+            onClick: () => {
+              if (pending) return
+              setRefreshing(true)
+              refreshNow((value) => value + 1)
+            },
+          },
           t('riskRefresh'),
         ),
+        refreshing ? h('span', { role: 'status', className: 'bq-meta-label' }, t('riskRefreshing')) : null,
       ),
       data === null
         ? h('p', { role: 'status', className: 'bq-meta-label' }, t(view === null ? 'loading' : 'riskUnavailable'))
@@ -252,8 +281,8 @@ export function riskPanel(react: Pick<typeof React, 'createElement' | 'useEffect
                       className: 'bq-button',
                       type: 'button',
                       onClick: () => {
-                        if (prepareEmergency?.(data.environment) !== true)
-                          setDraftFallback(emergencyDraft(data.environment))
+                        const environment = data.environment
+                        setDraft({ environment, prepared: prepareEmergency?.(environment) === true })
                       },
                     },
                     t('riskApprovalButton'),
@@ -263,9 +292,17 @@ export function riskPanel(react: Pick<typeof React, 'createElement' | 'useEffect
                     { className: 'bq-meta-label' },
                     t(data.environment === 'demo' ? 'riskDemoApprovalHint' : 'riskApprovalHint'),
                   ),
-                  draftFallback === null
+                  draft?.environment !== data.environment
                     ? null
-                    : h('p', { role: 'status' }, t('riskDraftUnavailable'), ' ', h('code', null, draftFallback)),
+                    : draft.prepared
+                      ? h('p', { role: 'status' }, t('riskDraftPrepared'))
+                      : h(
+                          'p',
+                          { role: 'status' },
+                          t('riskDraftUnavailable'),
+                          ' ',
+                          h('code', null, emergencyDraft(data.environment)),
+                        ),
                 )
               : data.environment === 'demo'
                 ? null

@@ -5,7 +5,7 @@
 - Feature: BYBIT_AI_QUANT / market-data vertical slice
 - Date: 2026-11-19
 - Status: Build in progress
-- Architecture source: `/Users/litlesnow/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt`
+- Architecture source: `$HOME/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt`
 - Related design: `sdd/features/DESIGN_BYBIT_AI_QUANT.md`
 
 ## 需求与当前 drift

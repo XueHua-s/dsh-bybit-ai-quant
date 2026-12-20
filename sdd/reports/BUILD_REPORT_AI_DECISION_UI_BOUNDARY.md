@@ -8,7 +8,7 @@ This completes the scoped UI/decision-boundary increment. It does not complete t
 
 ## Requirements and design
 
-- Source request: `sdd/features/DEFINE_BYBIT_AI_QUANT.md` and the user-supplied architecture book at `/Users/litlesnow/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt`.
+- Source request: `sdd/features/DEFINE_BYBIT_AI_QUANT.md` and the user-supplied architecture book at `$HOME/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt`.
 - Design decision: Decision 5 in `sdd/features/DESIGN_BYBIT_AI_QUANT.md`.
 - Scoped manifest: entries 39–45 in that design.
 - UI review: `sdd/reports/UX_REVIEW_DSH_BYBIT_UI_2026-11-19.md`.

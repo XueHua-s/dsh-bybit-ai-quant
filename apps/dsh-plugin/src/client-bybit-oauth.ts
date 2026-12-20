@@ -15,8 +15,10 @@ import type {
 
 type Environment = 'testnet' | 'live'
 type OAuthRuntime = Pick<typeof React, 'createElement' | 'useEffect' | 'useState'>
+type Connection = { connected: boolean; accountId: string | null }
 const attemptUnavailable = new Error('bybit_oauth_attempt_unavailable')
 const TOKEN_INPUT_ID = 'bq-bybit-access-token'
+const accountIdPattern = /^\d{1,24}$/u
 
 async function oauthRequest<T>(query: string, signal?: AbortSignal, action?: BybitAuthorizationAction): Promise<T> {
   const timeout = AbortSignal.timeout(6_000)
@@ -58,6 +60,40 @@ function authorizationLink(value: string, env: Environment): string | null {
   }
 }
 
+/** Do not present an account choice or accept an update belonging to a different attempt. */
+function usableAttempt(value: BybitAuthorizationAttempt, expected?: string): boolean {
+  if (
+    typeof value?.attempt !== 'string' ||
+    !/^[a-zA-Z0-9_-]{32}$/u.test(value.attempt) ||
+    (expected !== undefined && value.attempt !== expected)
+  )
+    return false
+  if (value.stage === 'select_account')
+    return (
+      Array.isArray(value.accounts) &&
+      value.accounts.length > 0 &&
+      value.accounts.length <= 5 &&
+      value.accounts.every(
+        (account) =>
+          typeof account?.id === 'string' &&
+          accountIdPattern.test(account.id) &&
+          typeof account.label === 'string' &&
+          account.label.trim() !== '' &&
+          account.label.length <= 80,
+      )
+    )
+  return [
+    'open_browser',
+    'enter_token',
+    'waiting',
+    'authorizing',
+    'cancelling',
+    'authorized',
+    'cancelled',
+    'failed',
+  ].includes(value.stage)
+}
+
 export function bybitOAuthSettings(react: OAuthRuntime) {
   const h = react.createElement
   return function BybitOAuthSettings({
@@ -69,32 +105,52 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
     t: Translate
     onAuthorized: () => void
   }) {
-    const [connected, setConnected] = react.useState<boolean | null>(null)
-    const [accountId, setAccountId] = react.useState<string | null>(null)
+    const [connection, setConnection] = react.useState<Connection | 'unavailable' | null>(null)
+    const [read, requestRead] = react.useState(0)
     const [attempt, setAttempt] = react.useState<BybitAuthorizationAttempt | null>(null)
+    const [pending] = react.useState<{ controller: AbortController | null }>(() => ({ controller: null }))
     const [busy, setBusy] = react.useState(false)
     const [failed, setFailed] = react.useState(false)
     const [linkResult, setLinkResult] = react.useState<'linked' | 'failed' | null>(null)
     const id = attempt?.attempt
     const stage = attempt?.stage
-    const authorized = stage === 'authorized'
     const running = stage !== undefined && !['authorized', 'cancelled', 'failed'].includes(stage)
+
+    function refreshConnection() {
+      // A new grant may point to a different sub-account. Hide the old UID until the Host confirms it.
+      setConnection(null)
+      requestRead((value) => value + 1)
+    }
+
+    function updateAttempt(value: BybitAuthorizationAttempt, expected?: string) {
+      if (!usableAttempt(value, expected)) throw attemptUnavailable
+      setAttempt(value)
+      if (value.stage === 'authorized') {
+        setFailed(false)
+        refreshConnection()
+        onAuthorized()
+      }
+    }
 
     react.useEffect(() => {
       const controller = new AbortController()
       void oauthRequest<BybitAuthorizationStatus>('', controller.signal)
         .then((status) => {
-          if (controller.signal.aborted || typeof status.connected !== 'boolean') return
-          setConnected(status.connected)
-          setAccountId(
-            status.connected && typeof status.accountId === 'string' && /^\d{1,24}$/u.test(status.accountId)
+          if (controller.signal.aborted) return
+          if (typeof status.connected !== 'boolean') throw new Error('invalid_oauth_status')
+          const accountId =
+            status.connected && typeof status.accountId === 'string' && accountIdPattern.test(status.accountId)
               ? status.accountId
-              : null,
-          )
+              : null
+          setConnection({ connected: status.connected, accountId })
         })
-        .catch(() => undefined)
+        .catch(() => {
+          if (!controller.signal.aborted) setConnection('unavailable')
+        })
       return () => controller.abort()
-    }, [env, authorized])
+    }, [env, read])
+
+    react.useEffect(() => () => pending.controller?.abort(), [pending])
 
     react.useEffect(() => {
       if (id === undefined) return
@@ -114,12 +170,8 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
             `?attempt=${encodeURIComponent(id ?? '')}`,
             controller.signal,
           )
-          if (controller.signal.aborted || update.attempt !== id) return
-          setAttempt(update)
-          if (update.stage === 'authorized') {
-            setConnected(true)
-            onAuthorized()
-          }
+          if (controller.signal.aborted || pending.controller !== null) return
+          updateAttempt(update, id)
           if (['authorized', 'cancelled', 'failed'].includes(update.stage)) return
         } catch (error) {
           if (controller.signal.aborted) return
@@ -138,26 +190,52 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
       }
     }, [id, running, busy])
 
-    if (connected === null) return null
-    async function send(action: Exclude<BybitAuthorizationAction, { action: 'link_owner' }>) {
-      if (busy) return
+    if (connection === null || connection === 'unavailable')
+      return h(
+        'div',
+        { className: 'bq-account-table bq-oauth' },
+        h('p', { role: 'status' }, t(connection === null ? 'settingsOAuthChecking' : 'settingsOAuthUnavailable')),
+        connection === 'unavailable' || read > 0
+          ? h(
+              'button',
+              {
+                type: 'button',
+                className: 'bq-button',
+                disabled: connection === null,
+                'aria-busy': connection === null,
+                onClick: refreshConnection,
+              },
+              t('settingsOAuthRetry'),
+            )
+          : null,
+      )
+    const { connected, accountId } = connection
+    async function send(action: BybitAuthorizationAction) {
+      // Reserve the action synchronously, before React has committed the disabled buttons.
+      if (busy || pending.controller !== null) return
+      const controller = new AbortController()
+      pending.controller = controller
       setBusy(true)
       setFailed(false)
       setLinkResult(null)
       try {
-        const value = await oauthRequest<BybitAuthorizationAttempt>('', undefined, action)
-        setAttempt(value)
-        if (value.stage === 'authorized') {
-          setConnected(true)
-          onAuthorized()
+        if (action.action === 'link_owner') {
+          const result = await oauthRequest<{ linked: boolean }>('', controller.signal, action)
+          if (!controller.signal.aborted) setLinkResult(result.linked === true ? 'linked' : 'failed')
+        } else {
+          const value = await oauthRequest<BybitAuthorizationAttempt>('', controller.signal, action)
+          if (!controller.signal.aborted) updateAttempt(value, action.action === 'begin' ? undefined : action.attempt)
         }
       } catch {
-        setFailed(true)
+        if (controller.signal.aborted) return
+        if (action.action === 'link_owner') setLinkResult('failed')
+        else setFailed(true)
       } finally {
-        setBusy(false)
+        pending.controller = null
+        if (!controller.signal.aborted) setBusy(false)
       }
     }
-    async function linkOwner(event: React.FormEvent<HTMLFormElement>) {
+    function linkOwner(event: React.FormEvent<HTMLFormElement>) {
       event.preventDefault()
       if (busy || running) return
       const form = event.currentTarget
@@ -168,31 +246,23 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
         setLinkResult('failed')
         return
       }
-      setBusy(true)
-      setLinkResult(null)
-      try {
-        const result = await oauthRequest<{ linked: boolean }>('', undefined, { action: 'link_owner', code })
-        setLinkResult(result.linked === true ? 'linked' : 'failed')
-      } catch {
-        setLinkResult('failed')
-      } finally {
-        setBusy(false)
-      }
+      void send({ action: 'link_owner', code })
     }
 
     function manualForm(attemptId: string, kind: 'code' | 'token') {
       const isCode = kind === 'code'
-      const id = isCode ? 'bq-bybit-authorization-code' : TOKEN_INPUT_ID
+      const inputId = isCode ? 'bq-bybit-authorization-code' : TOKEN_INPUT_ID
       return h(
         'form',
         {
           key: attemptId + kind,
+          className: 'bq-research-form',
           method: 'post',
           onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
             event.preventDefault()
             if (busy) return
             const form = event.currentTarget
-            const input = form.elements.namedItem(id)
+            const input = form.elements.namedItem(inputId)
             const value = input && 'value' in input && typeof input.value === 'string' ? input.value.trim() : ''
             form.reset()
             if (value.length === 0) {
@@ -208,10 +278,11 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
         },
         h(
           'label',
-          null,
-          t(isCode ? 'settingsOAuthCode' : 'settingsOAuthToken'),
+          { className: 'bq-field' },
+          h('span', { className: 'bq-label' }, t(isCode ? 'settingsOAuthCode' : 'settingsOAuthToken')),
           h('input', {
-            id,
+            id: inputId,
+            className: 'bq-input',
             type: 'password',
             autoComplete: 'off',
             autoCapitalize: 'none',
@@ -231,9 +302,23 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
 
     const href =
       attempt?.stage === 'open_browser' || attempt?.stage === 'enter_token' ? authorizationLink(attempt.url, env) : null
+    function feedback(): string | null {
+      if (busy) return t('settingsOAuthWorking')
+      if (attempt?.stage === 'failed') {
+        if (attempt.reason === 'code_exchange') return t('settingsOAuthExchangeFailed')
+        if (attempt.reason === 'account_list') return t('settingsOAuthListFailed')
+        return t('settingsOAuthFailed')
+      }
+      if (failed || ((stage === 'open_browser' || stage === 'enter_token') && href === null))
+        return t('settingsOAuthFailed')
+      if (!running && connected) return t('settingsOAuthConnected')
+      if (stage === 'waiting' || stage === 'authorizing' || stage === 'cancelling') return t('settingsOAuthWorking')
+      return null
+    }
+    const message = feedback()
     return h(
       'div',
-      { className: 'bq-account-table' },
+      { className: 'bq-account-table bq-oauth' },
       !running
         ? h(
             'button',
@@ -272,17 +357,21 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
             'div',
             null,
             h('p', null, t('settingsOAuthSelect')),
-            attempt.accounts.map((account) =>
-              h(
-                'button',
-                {
-                  className: 'bq-button',
-                  type: 'button',
-                  key: account.id,
-                  disabled: busy,
-                  onClick: () => void send({ action: 'select', attempt: attempt.attempt, id: account.id }),
-                },
-                account.label,
+            h(
+              'div',
+              { className: 'bq-oauth-actions' },
+              attempt.accounts.map((account) =>
+                h(
+                  'button',
+                  {
+                    className: 'bq-button',
+                    type: 'button',
+                    key: account.id,
+                    disabled: busy,
+                    onClick: () => void send({ action: 'select', attempt: attempt.attempt, id: account.id }),
+                  },
+                  account.label,
+                ),
               ),
             ),
           )
@@ -299,23 +388,7 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
             t('settingsOAuthCancel'),
           )
         : null,
-      failed || stage === 'failed'
-        ? h(
-            'p',
-            { role: 'status' },
-            t(
-              attempt?.stage === 'failed' && attempt.reason === 'code_exchange'
-                ? 'settingsOAuthExchangeFailed'
-                : attempt?.stage === 'failed' && attempt.reason === 'account_list'
-                  ? 'settingsOAuthListFailed'
-                  : 'settingsOAuthFailed',
-            ),
-          )
-        : stage === 'authorized' || (stage === undefined && connected)
-          ? h('p', { role: 'status' }, t('settingsOAuthConnected'))
-          : stage === 'waiting' || stage === 'authorizing' || stage === 'cancelling'
-            ? h('p', { role: 'status' }, t('settingsOAuthWorking'))
-            : null,
+      message === null ? null : h('p', { role: 'status' }, message),
       connected && accountId !== null && !running
         ? h(
             'details',
@@ -325,13 +398,14 @@ export function bybitOAuthSettings(react: OAuthRuntime) {
             h('p', null, t(env === 'live' ? 'settingsOAuthLinkMainnetInstructions' : 'settingsOAuthLinkInstructions')),
             h(
               'form',
-              { method: 'post', onSubmit: (event: React.FormEvent<HTMLFormElement>) => void linkOwner(event) },
+              { method: 'post', className: 'bq-research-form', onSubmit: linkOwner },
               h(
                 'label',
-                null,
-                t('settingsOAuthLinkCode'),
+                { className: 'bq-field' },
+                h('span', { className: 'bq-label' }, t('settingsOAuthLinkCode')),
                 h('input', {
                   name: 'link-code',
+                  className: 'bq-input',
                   type: 'password',
                   autoComplete: 'off',
                   autoCapitalize: 'none',

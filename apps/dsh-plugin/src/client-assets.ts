@@ -1,3 +1,5 @@
+import { enRuntime, zhRuntime } from './client-runtime-strings.ts'
+import { enWorkspace, zhWorkspace } from './client-workspace-strings.ts'
 import { enInstruments, zhInstruments } from './client-instrument-strings.ts'
 import { enResearch, zhResearch } from './client-research-strings.ts'
 import { enRepository, zhRepository } from './client-repository-strings.ts'
@@ -8,6 +10,8 @@ import { enVenueHistory, zhVenueHistory } from './client-venue-history-strings.t
 
 /** Static translations for the browser panel. */
 export const zh = {
+  ...zhRuntime,
+  ...zhWorkspace,
   ...zhInstruments,
   ...zhResearch,
   ...zhRepository,
@@ -17,7 +21,7 @@ export const zh = {
   ...zhVenueHistory,
   panel: 'Bybit 量化',
   title: 'Bybit 量化面板',
-  subtitle: '实时行情 · AI 决策分析 · 模拟盈亏',
+  subtitle: '市场行情、策略研究与账户观察',
   tradingEnvironment: '交易环境',
   marketDataSource: '行情来源',
   marketSourceMainnet: 'Bybit 主网公开行情',
@@ -27,12 +31,11 @@ export const zh = {
   marketObserved: '已收到快照',
   marketCached: '缓存快照',
   marketRefreshing: '正在刷新',
-  marketView: '行情查看（仅展示）',
-  symbol: '图表币种',
-  category: '图表市场',
-  interval: '图表 K 线周期',
-  viewFiltersHint:
-    '这些选项只切换展示的行情与 K 线，不会影响 AI 交易决策。AI 从独立候选池自主决定是否交易、选择币种与方向，并确定仓位、止盈止损和持有期限。',
+  marketView: '行情与 K 线',
+  symbol: '交易对',
+  category: '市场',
+  interval: 'K 线周期',
+  viewFiltersHint: '仅切换图表，不影响 AI 选币、交易决策或账户授权。',
   refresh: '刷新',
   updated: '更新于',
   stale: '数据可能已过期',
@@ -72,7 +75,7 @@ export const zh = {
   mSharpe: 'Sharpe',
   mFees: '费用拖累',
   captionBars: '根 K 线',
-  chartAria: 'K 线图，含 20 与 50 周期均线',
+  chartAria: 'K 线图',
   hint: '本面板用于查看行情、盈亏和分析。图表筛选不会向 AI 指定交易币种或参数；交易所下单、撤单和无人值守真实执行目前不可用。',
   nativeHint: '本面板用于查看行情、盈亏和运行状态。Testnet 策略请求由独立进程准入，图表筛选只影响显示。',
   systemDetails: '系统与运行状态',
@@ -248,6 +251,8 @@ export const zh = {
     '后台循环默认关闭。模拟模式记录模拟决策。仅观察连接可通过「检查引擎」查看开仓控制和对账状态。原生策略请求仍需独立授权。',
 }
 export const en = {
+  ...enRuntime,
+  ...enWorkspace,
   ...enInstruments,
   ...enResearch,
   ...enRepository,
@@ -257,7 +262,7 @@ export const en = {
   ...enVenueHistory,
   panel: 'Bybit',
   title: 'Bybit quant panel',
-  subtitle: 'Live market · AI decision analysis · simulated P&L',
+  subtitle: 'Markets, research and account monitoring',
   tradingEnvironment: 'Trading environment',
   marketDataSource: 'Market data',
   marketSourceMainnet: 'Bybit public Mainnet',
@@ -267,12 +272,11 @@ export const en = {
   marketObserved: 'Snapshot received',
   marketCached: 'Cached snapshot',
   marketRefreshing: 'Refreshing',
-  marketView: 'Market view',
+  marketView: 'Market chart',
   symbol: 'Chart symbol',
   category: 'Chart market',
   interval: 'Chart interval',
-  viewFiltersHint:
-    'These filters affect only the chart. The AI independently chooses eligible symbols, direction, size, and horizon for each decision, or abstains.',
+  viewFiltersHint: 'Chart settings do not change AI decisions or trading permissions.',
   refresh: 'Refresh',
   updated: 'Updated',
   stale: 'Data may be stale',
@@ -312,7 +316,7 @@ export const en = {
   mSharpe: 'Sharpe',
   mFees: 'Fee drag',
   captionBars: 'candles',
-  chartAria: 'Candlestick chart with 20 and 50 period moving averages',
+  chartAria: 'Candlestick chart',
   hint: 'This panel is for market, profit, and analysis viewing. Chart filters never direct the AI to choose a symbol or parameters; real unattended exchange execution is unavailable.',
   nativeHint:
     'This panel shows markets, performance and runtime state. The independent Testnet owner handles strategy requests. Chart filters affect the display.',

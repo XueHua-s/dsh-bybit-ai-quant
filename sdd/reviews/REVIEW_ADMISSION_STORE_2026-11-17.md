@@ -26,7 +26,7 @@ No production fix was authored by reviewer. Findings were sent directly to autho
 
 ## Executed command receipts
 
-All commands ran from `/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant`.
+All commands ran from `$HOME/Desktop/Project/幻方量化/bybit-quant`.
 
 | Real command | Exit | Observation |
 |---|---:|---|

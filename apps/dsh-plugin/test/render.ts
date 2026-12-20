@@ -1,3 +1,4 @@
+import { enRuntime } from '../src/client-runtime-strings.ts'
 /**
  * Render test for the panel: server-renders the real components with real React
  * and a realistic snapshot, so a data-dependent crash (a bad table, a chart
@@ -82,6 +83,7 @@ function render(initial: ClientSnapshot, translate = testTranslate): string {
 function testTranslate(key: string): string {
   return (
     {
+      ...enRuntime,
       writesUnavailable: 'Exchange writes unavailable',
       systemDetails: 'System and runtime status',
       readinessTitle: 'Operating boundary',
@@ -275,6 +277,34 @@ const viewportStyles = /\.bq-viewport\s*\{([^}]+)\}/u.exec(populated)?.[1] ?? ''
 assert.match(viewportStyles, /min-height:\s*0;/u, 'the flex item must fit the DSH main slot')
 assert.match(viewportStyles, /overflow-y:\s*auto;/u, 'long panels must scroll without relying on the host')
 assert.ok(populated.includes('64,321'), 'last price is not rendered')
+assert.ok(populated.includes('+0.2500%'), 'funding ratios must be converted to percent once')
+const staleBook = render({
+  data: {
+    ...snapshot(),
+    paper: {
+      balanceUsd: 2,
+      equityUsd: 4,
+      totalReturnPct: 0,
+      recentTrades: [],
+      positions: [
+        {
+          symbol: 'TESTUSDT',
+          category: 'linear',
+          qty: 1,
+          avgPrice: 2,
+          markPrice: 2,
+          staleMark: true,
+          unrealizedPnlUsd: 0,
+          unrealizedPnlPct: 0,
+        },
+      ],
+    },
+  },
+  error: null,
+  at: 1234,
+})
+assert.ok(staleBook.includes('estimatedEquity') && staleBook.includes('missingMark'))
+assert.doesNotMatch(staleBook.match(/<tr><td>TESTUSDT[\s\S]*?<\/tr>/)?.[0] ?? '', /0\.00%/)
 assert.ok(populated.includes('bq-up') || populated.includes('bq-down'), 'change tone class is missing')
 assert.ok(populated.includes('<svg'), 'chart is not rendered')
 assert.ok(populated.includes('<polyline'), 'moving averages are not rendered')
@@ -289,7 +319,7 @@ assert.ok(populated.includes('AI simulated decisions'), 'AI card title is missin
 assert.ok(populated.includes('higher timeframe trend up'), 'AI thesis is missing')
 assert.ok(populated.includes('66.7'), 'AI hit rate is missing')
 assert.ok(populated.includes('0.21'), 'AI Brier score is missing')
-assert.ok(populated.includes('Quant engine / 量化引擎'), 'engine status card is missing')
+assert.ok(populated.includes(enRuntime.runtimeEngineTitle), 'engine status card is missing')
 assert.ok(populated.includes('Operating boundary'), 'operating boundary card is missing')
 assert.ok(populated.includes('Exchange writes unavailable'), 'exchange execution boundary is not visible')
 assert.ok(populated.includes('AI simulated decisions'), 'AI track is not labeled as simulated')
@@ -300,13 +330,13 @@ assert.ok(
   'unavailable exchange writes must not look like a missing toggle or setup step',
 )
 assert.ok(populated.includes('Linear Testnet'), 'engine environment/category label is missing')
-assert.ok(populated.includes('Not checked / 尚未检查'), 'SSR must not invent a completed engine request')
+assert.ok(populated.includes(enRuntime.runtimeInitial), 'SSR must not invent a completed engine request')
 assert.ok(
   populated.includes('account, reconciliation and execution readiness unknown'),
   'unknown execution boundary is missing',
 )
-assert.ok(!populated.includes('Unavailable / 无法连接'), 'SSR must not claim the unqueried engine is unavailable')
-assert.ok(populated.includes('Native internal paper / 原生内部模拟'), 'native-paper card is missing')
+assert.ok(!populated.includes(enRuntime.runtimeUnavailable), 'SSR must not claim the unqueried engine is unavailable')
+assert.ok(populated.includes(enRuntime.runtimePaperTitle), 'native-paper card is missing')
 assert.ok(
   populated.includes('<details class="bq-system-details"><summary>System and runtime status</summary>'),
   'runtime diagnostics should be grouped in a collapsed details section',
@@ -339,9 +369,9 @@ assert.ok(
   'native-paper source/environment must be explicit',
 )
 assert.ok(populated.includes('Status is observation-only'), 'native-paper status must be explicitly read-only')
-assert.ok(!populated.includes('Start paper / 启动模拟'), 'dashboard must not expose Start')
-assert.ok(!populated.includes('Stop paper / 停止模拟'), 'dashboard must not expose Stop')
-assert.ok(!populated.includes('Session / 会话:'), 'SSR must not invent native session state')
+assert.ok(!populated.includes('Start paper'), 'dashboard must not expose Start')
+assert.ok(!populated.includes('Stop paper'), 'dashboard must not expose Stop')
+assert.ok(!populated.includes('Session:'), 'SSR must not invent native session state')
 
 const completedCycle = render({
   data: {
@@ -422,8 +452,8 @@ assert.ok(
 const failed = render({ data: null, error: 'HTTP 401', at: 0 })
 assert.ok(failed.includes('HTTP 401'), 'error detail is not shown')
 assert.ok(failed.includes('errorRoute'), 'error hint is not shown')
-assert.ok(failed.includes('Not checked / 尚未检查'), 'chart failure must not fabricate engine state')
-assert.ok(!failed.includes('Unavailable / 无法连接'), 'chart failure is not engine unavailability evidence')
+assert.ok(failed.includes(enRuntime.runtimeInitial), 'chart failure must not fabricate engine state')
+assert.ok(!failed.includes(enRuntime.runtimeUnavailable), 'chart failure is not engine unavailability evidence')
 
 const loading = renderToStaticMarkup(
   React.createElement(Panel, {

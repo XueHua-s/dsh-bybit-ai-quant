@@ -53,7 +53,7 @@ claimed.
 | Objective | Complete the original architecture MUSTs through independently verified increments; a scaffold is not the product. |
 | Status | IN PROGRESS / PARTIAL. SDK/DSH/native/hooks accepted at published baseline; risk/command-ledger foundations independently ACCEPTED within scope and published with passing CI; native paper/runtime/SDK have scoped ACCEPT and actual process E2E; current local integration records root Verify0, testtypes0, uncached paper-process0, Python lint/typecheck0, Python289 passed/11 warnings, security0, SBOM0 and Nx discovery7. Host/UI independent implementation review, official Plugin Manager disposable lifecycle, real browser/auth and the full original quant scope remain pending. Declared Nautilus/fsspec metadata mismatch remains. |
 | Date | 2026-11-17 |
-| Branch / folder | `codex/bybit-ai-quant-sdd` · `/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant` |
+| Branch / folder | `codex/bybit-ai-quant-sdd` · `$HOME/Desktop/Project/幻方量化/bybit-quant` |
 | Historical risk/ledger code | `411de43f07984f8d2af163c6e95abd53c3d98dc9`, pushed; exact remote SHA verified. CI44081030699 both jobs successful with steps inspected. Earlier566092a/4360381/f535981 are historical. This documentation follow-up is not covered by that code CI. |
 | Published paper code | `b75d73cb677e4c7beef82c9182ef6c955568f455`, push and exact remote SHA verified; CI44089248505 success, both jobs/steps inspected. Current docs/governance follow-up requires its own CI. |
 | Authority | `AGENTS.md`, `sdd/features/DEFINE_BYBIT_AI_QUANT.md`, main DESIGN and `sdd/reports/ORIGINAL_SCOPE_AUDIT_2026-11-17.md` |
@@ -131,7 +131,7 @@ No credential/.env reads or logging; no managed Harness profile edits. Mainnet d
 ## Setup / next tasks
 
 ```sh
-cd /Users/litlesnow/Desktop/Project/幻方量化/bybit-quant
+cd $HOME/Desktop/Project/幻方量化/bybit-quant
 pnpm install --frozen-lockfile
 uv sync --project python --locked
 uv run --project python --locked quant-engine --symbols BTCUSDT ETHUSDT
@@ -149,7 +149,7 @@ and `DESIGN_ADMISSION_STORE.md` under `sdd/features/` for current contracts.
 ## Resume prompt
 
 ```text
-Continue BYBIT_AI_QUANT in /Users/litlesnow/Desktop/Project/幻方量化/bybit-quant, branch codex/bybit-ai-quant-sdd. Read sdd/handoffs/HANDOFF_BYBIT_AI_QUANT.md, AGENTS.md, DEFINE/main DESIGN, ORIGINAL_SCOPE_AUDIT_2026-11-17.md and VERIFY_GATE_2026-11-17.md first.
+Continue BYBIT_AI_QUANT in $HOME/Desktop/Project/幻方量化/bybit-quant, branch codex/bybit-ai-quant-sdd. Read sdd/handoffs/HANDOFF_BYBIT_AI_QUANT.md, AGENTS.md, DEFINE/main DESIGN, ORIGINAL_SCOPE_AUDIT_2026-11-17.md and VERIFY_GATE_2026-11-17.md first.
 Published paper codeb75d73cb677e4c7beef82c9182ef6c955568f455 / Draft PR https://github.com/XueHua-s/dsh_bybit_plugin/pull/1; CI44089248505 both jobs/steps succeeded, hooks/push0 and remote exact SHA verified. This documentation/governance follow-up is separate. Current local integration evidence: Nx discovery7, root verify0, testtypes0, uncached paper-process0, Python lint/typecheck0, Python289 passed/11 warnings, security0 and SBOM0. Paper native/admission/SDK/data scoped ACCEPT and actual SDK→CLI→risk/store→native process E2E pass. Host/UI independent implementation review, official Plugin Manager disposable install/upgrade/uninstall/state preservation, real browser/auth and the full original quant scope remain open. Read scoped designs and reports before dependent code.
 Inspect git status --short --branch. Setup: pnpm install --frozen-lockfile; uv sync --project python --locked. Gates: NX_DAEMON=false NX_ISOLATE_PLUGINS=false pnpm run verify; same prefix pnpm typecheck:tests; pnpm python:lint; pnpm python:typecheck; pnpm python:test; pnpm sdk:check; uv run --project python --locked quant-engine-openapi --output contracts/openapi/quant-engine.v1.json --check; regenerate SBOMs/security/secret/line/diff. Record actual commands/exits. Loopback mocks need binding permission. Runbook docs/runbooks/engine-service.md defines service/readiness/shutdown. Root uv fsspec override2026.6.0 remains metadata-incompatible with Nautilus1.231.0 exact pin, deliberately retained for security.
 Do not read/print credentials, enable Mainnet, send unauthorized orders, edit managed profiles or apply user/target migrations. User authorizes feature-branch commit/push after sdd-release checks; inspect safe remote baseline, never force or claim deployment. No scaffold scope reduction. Latest AGENTS conditional rule: only when primary is GPT-6 Astra, keep it coordinating and use gpt-6.1-sol/xhigh/fork-none children. Other primary models ignore that model-role rule. No model switch is claimed; do not restore the superseded unconditional medium rule.

@@ -7,9 +7,11 @@ import { browserStatusHarness } from './client-fixtures.ts'
 const originalFetch = globalThis.fetch
 const t = (key: string) => enRisk[key as keyof typeof enRisk] ?? key
 const drafts: Array<{ prompt: string; whenDraftExists: string }> = []
+let workspaceReady = true
 const prepareEmergency = prepareRiskDraft({
   get(key) {
     assert.equal(key, 'uiWorkspace')
+    if (!workspaceReady) return undefined
     return {
       startSession(workspace: unknown, draft: (typeof drafts)[number]) {
         assert.equal(workspace, undefined)
@@ -30,6 +32,8 @@ try {
   assert.ok(toggle)
   toggle({ currentTarget: { open: true } })
   view.render()
+  const refreshButton = () => view.inspect().find((item) => item.type === 'button')!
+  assert.equal(refreshButton().props.disabled, true)
   const request = view.requests[0]!
   assert.equal(request.input, '/api/bybit-quant/risk')
   request.respond({
@@ -55,6 +59,7 @@ try {
     },
   })
   await view.settle()
+  assert.equal(refreshButton().props.disabled, false)
   assert.ok(view.summary().includes('12 USDT') && view.summary().includes('1×'))
   assert.ok(
     view.summary().includes('Fresh, complete exposure evidence is unavailable.') &&
@@ -62,17 +67,26 @@ try {
   )
   const action = view
     .inspect()
-    .filter((item) => item.type === 'button')
-    .at(-1)?.props.onClick as (() => void) | undefined
+    .find((item) => item.type === 'button' && item.props.children === enRisk.riskApprovalButton)?.props.onClick as
+    | (() => void)
+    | undefined
   assert.ok(action)
+  workspaceReady = false
+  action()
+  assert.ok(view.summary().includes(enRisk.riskDraftUnavailable))
+  workspaceReady = true
   action()
   view.render()
+  assert.ok(!view.summary().includes(enRisk.riskDraftUnavailable))
+  assert.ok(view.summary().includes(enRisk.riskDraftPrepared))
   assert.equal(view.requests.length, 1, 'opening the draft does not call any control endpoint')
   assert.equal(drafts.length, 1)
   assert.equal(drafts[0]?.whenDraftExists, 'append')
   assert.match(drafts[0]?.prompt ?? '', /quant_emergency_stop with environment "testnet"/)
   toggle({ currentTarget: { open: false } })
   view.render()
+  assert.ok(!view.summary().includes(enRisk.riskDraftPrepared))
+  assert.ok(!view.summary().includes(enRisk.riskApprovalButton))
   assert.equal(request.init.signal?.aborted, true)
   const ledger = view.inspect().find((item) => item.type === 'select')
   assert.ok(ledger)
@@ -176,6 +190,11 @@ for (const locale of ['en', 'zh'] as const) {
     const refresh = card.inspect().find((item) => item.type === 'button')!.props.onClick as () => void
     refresh()
     card.render()
+    const refreshing = card.inspect().find((item) => item.type === 'button')
+    assert.equal(refreshing?.props.disabled, true)
+    assert.equal(refreshing?.props['aria-busy'], true)
+    assert.ok(card.summary().includes(dictionary.riskRefreshing))
+    assert.ok(card.summary().includes(dictionary.riskDemoReadOnly), 'refresh preserves the layout of current data')
     const lateDemo = card.requests[1]!
     const choose = card.inspect().find((item) => item.type === 'select')!.props.onChange as (event: unknown) => void
     choose({ target: { value: 'internal_paper' } })
@@ -193,6 +212,7 @@ for (const locale of ['en', 'zh'] as const) {
     })
     await card.settle()
     assert.ok(!card.summary().includes('stale-demo-marker'))
+    assert.ok(!card.summary().includes(dictionary.riskRefreshing))
     choose({ target: { value: 'account' } })
     card.render()
     card.requests[3]!.respond({ ...demo, demoControl: { state: 'unknown', entry: null } })
@@ -212,8 +232,8 @@ for (const locale of ['en', 'zh'] as const) {
     )
     const button = card
       .inspect()
-      .filter((item) => item.type === 'button')
-      .at(-1)!.props.onClick as () => void
+      .find((item) => item.type === 'button' && item.props.children === dictionary.riskApprovalButton)!.props
+      .onClick as () => void
     const before = card.requests.length
     button()
     card.render()

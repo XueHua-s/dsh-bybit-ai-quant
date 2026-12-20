@@ -13,6 +13,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -21,7 +22,8 @@ import { pnpmEnvironment } from '../apps/dsh-plugin/scripts/pnpm-environment.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const projects = ['data', 'engine', 'execution', 'portfolio', 'risk', 'strategies'] as const
-const bundleRoots = new Set(['dist', 'docs', 'skills', 'scripts'])
+// Only new CI downloads use this list. Retained rollback archives may still contain development scripts.
+const bundleRoots = new Set(['dist', 'docs', 'skills'])
 const bundleFiles = new Set([
   'package.json',
   'cordis.patch.yml',
@@ -261,6 +263,55 @@ export function checkBundleGuides(packageDir: string, bundleVersion: string, eng
   }
 }
 
+/** Check the shipped sources against reviewed dependencies, resolving licenses only from the locked workspace. */
+export function checkBundleNotices(packageDir: string): void {
+  const plugin = createRequire(join(root, 'apps/dsh-plugin/package.json'))
+  const sdk = createRequire(join(root, 'packages/ts/quant-api-client/package.json'))
+  const ajv = createRequire(plugin.resolve('ajv/package.json'))
+  const reviewed = new Map([
+    ['@rgrove/parse-xml', plugin],
+    ['ajv', plugin],
+    ['fast-deep-equal', ajv],
+    ['fast-uri', ajv],
+    ['json-schema-traverse', ajv],
+    ['openapi-fetch', sdk],
+  ])
+  const dist = join(packageDir, 'dist')
+  const bundled = new Set<string>()
+  for (const file of readdirSync(dist, { recursive: true, encoding: 'utf8' })) {
+    if (!file.endsWith('.map')) continue
+    const { sources } = object(JSON.parse(readFileSync(join(dist, file), 'utf8')) as unknown)
+    if (!Array.isArray(sources)) throw new Error('Invalid Bundle source map')
+    for (const source of sources) {
+      if (typeof source !== 'string') throw new Error('Invalid Bundle source map entry')
+      const parts = source.replaceAll('\\', '/').split('node_modules/')
+      if (parts.length > 1) bundled.add(/^(?:@[^/]+\/)?[^/]+/u.exec(parts.at(-1)!)?.[0] ?? '')
+    }
+  }
+  if (bundled.size !== reviewed.size || [...bundled].some((name) => !reviewed.has(name)))
+    throw new Error('Review the dependencies in the Bundle source maps')
+  const docs = join(packageDir, 'docs')
+  const sections = new Map<string, string[]>()
+  for (const [name, owner] of reviewed) {
+    const manifest = owner.resolve(`${name}/package.json`)
+    const fields = object(JSON.parse(readFileSync(manifest, 'utf8')) as unknown)
+    const metadata = product(fields)
+    if (metadata.name !== name || typeof fields.license !== 'string') throw new Error('Invalid dependency metadata')
+    let body = readFileSync(join(dirname(manifest), 'LICENSE'), 'utf8')
+    if (name === '@rgrove/parse-xml') {
+      if (readFileSync(join(docs, 'LICENSE-parse-xml.txt'), 'utf8') !== body)
+        throw new Error('Invalid LICENSE-parse-xml')
+      body = 'See LICENSE-parse-xml.txt for the full license.'
+    }
+    const key = body.trimEnd()
+    sections.set(key, [...(sections.get(key) ?? []), `${name}@${metadata.version} (${fields.license})`])
+  }
+  const texts = [...sections].map(([body, ids]) => `${ids.join('\n')}\n\n${body}`)
+  const expected = ['Third-party notices for the Bybit Quant DSH Bundle', ...texts].join('\n\n') + '\n'
+  if (readFileSync(join(docs, 'THIRD_PARTY_NOTICES.txt'), 'utf8') !== expected)
+    throw new Error('Update THIRD_PARTY_NOTICES.txt from the installed licenses')
+}
+
 function assertSbom(path: string): void {
   const data = readFileSync(path, 'utf8')
   const sbom = object(JSON.parse(data) as unknown)
@@ -297,6 +348,7 @@ export function buildCiArtifacts(outputArgument: string): void {
     const scan = join(work, 'expanded')
     mkdirSync(scan)
     const members = unpackArtifact(archive, join(scan, 'bundle'), 'bundle')
+    checkBundleNotices(join(scan, 'bundle/package'))
     const tracked = new Set(
       run('git', ['ls-files', '-z', '--', 'apps/dsh-plugin'], root, true)
         .split('\0')

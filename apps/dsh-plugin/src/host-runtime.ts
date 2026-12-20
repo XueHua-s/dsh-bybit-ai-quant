@@ -432,7 +432,10 @@ export function createHostRuntime(ctx: PluginContext, config: Record<string, unk
       totalReturnPct: score.book.totalReturnPct,
       maxDrawdownPct: score.book.maxDrawdownPct,
       feesPaidUsd: score.book.feesPaidUsd,
-      openPositions: score.book.positions,
+      openPositions: score.book.positions.map((position) => ({
+        ...position,
+        staleMark: marks[position.symbol] === undefined,
+      })),
       closed: score.closed,
       hitRatePct: score.hitRatePct,
       avgRMultiple: score.avgRMultiple,

@@ -1,6 +1,7 @@
 export const zhRisk = {
   riskTitle: '风控管理',
   riskRefresh: '刷新风控状态',
+  riskRefreshing: '正在刷新风控状态…',
   riskUnavailable: '暂时无法读取原生风控状态。',
   riskProtected: '当前处于保护状态',
   riskPolicy: '所有者配置限额',
@@ -50,6 +51,7 @@ export const zhRisk = {
   riskApprovalHint: '检查并发送 DSH 草稿，然后审批该次停止请求。紧急停止冻结新开仓，并取消可核对的挂单。',
   riskControlDisabled: '当前环境未配置紧急停止控制权限。',
   riskDraftUnavailable: '草稿入口不可用。可从 DSH 对话发起以下请求。',
+  riskDraftPrepared: '已请求在 DSH 打开草稿。请核对后自行发送。',
   riskKind_protection: '保护事件',
   riskGeneration: '会话序号',
   riskPaperReference: '模拟账簿权益基准',
@@ -63,6 +65,7 @@ export const zhRisk = {
 export const enRisk: Record<keyof typeof zhRisk, string> = {
   riskTitle: 'Risk management',
   riskRefresh: 'Refresh risk status',
+  riskRefreshing: 'Refreshing risk status…',
   riskUnavailable: 'Native risk status is unavailable.',
   riskProtected: 'Protection is active',
   riskPolicy: 'Owner policy limits',
@@ -114,6 +117,7 @@ export const enRisk: Record<keyof typeof zhRisk, string> = {
     'Review and send the DSH draft, then approve the specific stop request. Emergency stop freezes new entries and cancels tracked working orders where possible.',
   riskControlDisabled: 'Emergency stop control is unset for this environment.',
   riskDraftUnavailable: 'Draft navigation is unavailable. You can send this request in a DSH conversation.',
+  riskDraftPrepared: 'Requested a draft in DSH. Review it before sending.',
   riskKind_protection: 'Protection event',
   riskGeneration: 'Session sequence',
   riskPaperReference: 'Paper ledger equity references',

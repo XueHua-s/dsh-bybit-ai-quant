@@ -13,6 +13,37 @@ import { browserStatusHarness } from './client-fixtures.ts'
 
 const originalFetch = globalThis.fetch
 const t = (key: string) => enSettings[key as keyof typeof enSettings] ?? key
+const offline = browserStatusHarness((runtime) => {
+  const Settings = settingsPanel(runtime)
+  return () => Settings({ t })
+}, enSettings.settingsRetry)
+try {
+  const toggle = offline.inspect().find((node) => node.type === 'details')?.props.onToggle
+  assert.ok(typeof toggle === 'function')
+  toggle({ currentTarget: { open: true } })
+  offline.render()
+  offline.requests[0]!.respond({ detail: 'untrusted upstream message' }, 503)
+  await offline.settle()
+  assert.ok(offline.summary().includes(enSettings.settingsUnavailable))
+  assert.ok(!offline.summary().includes('untrusted upstream message'))
+  offline.check()
+  offline.render()
+  assert.equal(offline.requests[1]!.input, offline.requests[0]!.input)
+  assert.equal(offline.requests[1]!.init.method, undefined)
+  assert.ok(!offline.summary().includes(enSettings.settingsUnavailable))
+  offline.requests[1]!.respond({ environment: 'testnet' })
+  await offline.settle()
+  assert.ok(offline.summary().includes(enSettings.settingsUnavailable))
+  offline.check()
+  offline.render()
+  toggle({ currentTarget: { open: false } })
+  offline.render()
+  assert.equal(offline.requests[2]!.init.signal?.aborted, true)
+} finally {
+  offline.unmount()
+  globalThis.fetch = originalFetch
+}
+
 const client = browserStatusHarness((runtime) => {
   const Panel = settingsPanel(runtime)
   return () => Panel({ t })
@@ -55,7 +86,14 @@ try {
   await client.settle()
   assert.equal(client.requests.length, 2)
   assert.ok(client.summary().includes('ETHUSDT') && client.summary().includes(enSettings.settingsConversation))
+  assert.ok(client.summary().includes('4h · 1d') && client.summary().includes('instrumentPerpetual'))
   assert.ok(client.summary().includes(enSettings.settingsTestnetChecking))
+  for (const title of [enSettings.settingsStrategyDefaults, enSettings.settingsNativeRisk]) {
+    const jump = client.inspect().find((node) => node.props.children === title)
+    assert.equal(jump?.type, 'button')
+    assert.equal(jump.props.type, 'button')
+    assert.equal(jump.props.href, undefined)
+  }
   const check = client.requests[1]!
   assert.equal(check.input, '/api/bybit-quant/settings?view=permissions')
   assert.equal(check.init.method, undefined)
@@ -135,6 +173,73 @@ try {
 
 const attempt = 'a'.repeat(32)
 const currentAttempt = 'b'.repeat(32)
+let reconnected = 0
+const reconnect = browserStatusHarness((runtime) => {
+  const Panel = bybitOAuthSettings(runtime)
+  return () => Panel({ env: 'testnet', t, onAuthorized: () => reconnected++ })
+}, enSettings.settingsOAuthRetry)
+try {
+  assert.ok(reconnect.summary().includes(enSettings.settingsOAuthChecking))
+  reconnect.requests[0]!.respond({ detail: 'untrusted upstream message' }, 503)
+  await reconnect.settle()
+  assert.ok(reconnect.summary().includes(enSettings.settingsOAuthUnavailable))
+  assert.ok(!reconnect.summary().includes('untrusted upstream message'))
+  reconnect.check()
+  reconnect.render()
+  assert.equal(reconnect.requests[1]!.input, BYBIT_OAUTH_PANEL_PATH)
+  assert.equal(reconnect.requests[1]!.init.method, undefined)
+  reconnect.requests[1]!.respond({ connected: true, accountId: '1001' })
+  await reconnect.settle()
+  assert.ok(reconnect.summary().includes(enSettings.settingsOAuthLinkOwner))
+  const begin = reconnect.inspect().find((element) => element.props.children === enSettings.settingsOAuthReconnect)
+  assert.ok(typeof begin?.props.onClick === 'function')
+  begin.props.onClick()
+  begin.props.onClick()
+  assert.equal(reconnect.requests.length, 3, 'a pending action cannot dispatch a second write')
+  reconnect.requests[2]!.respond({
+    attempt,
+    stage: 'select_account',
+    accounts: [{ id: '1002', label: 'New research account' }],
+  })
+  await reconnect.settle()
+  const select = reconnect.inspect().find((element) => element.props.children === 'New research account')
+  assert.ok(typeof select?.props.onClick === 'function')
+  select.props.onClick()
+  reconnect.requests[3]!.respond({ attempt, stage: 'authorized' })
+  await reconnect.settle()
+  assert.equal(reconnected, 1)
+  assert.ok(!reconnect.summary().includes('1001'))
+  assert.ok(!reconnect.summary().includes(enSettings.settingsOAuthLinkOwner))
+  reconnect.requests[4]!.respond({}, 503)
+  await reconnect.settle()
+  assert.ok(reconnect.summary().includes(enSettings.settingsOAuthUnavailable))
+  assert.ok(!reconnect.summary().includes('1001'))
+  reconnect.check()
+  reconnect.render()
+  assert.equal(reconnect.requests[5]!.init.method, undefined)
+  reconnect.requests[5]!.respond({ connected: false })
+  await reconnect.settle()
+  assert.ok(!reconnect.summary().includes(enSettings.settingsOAuthConnected))
+  assert.ok(reconnect.summary().includes(enSettings.settingsOAuthConnect))
+  assert.equal(reconnected, 1)
+  const retry = reconnect.inspect().find((element) => element.props.children === enSettings.settingsOAuthConnect)
+  assert.ok(typeof retry?.props.onClick === 'function')
+  retry.props.onClick()
+  reconnect.requests[6]!.respond({ attempt: currentAttempt, stage: 'select_account', accounts: [{}] })
+  await reconnect.settle()
+  assert.ok(reconnect.summary().includes(enSettings.settingsOAuthFailed))
+  retry.props.onClick()
+  const late = reconnect.requests[7]!
+  reconnect.unmount()
+  assert.equal(late.init.signal?.aborted, true)
+  late.respond({ attempt: currentAttempt, stage: 'authorized' })
+  await reconnect.settle()
+  assert.equal(reconnected, 1)
+  assert.equal(reconnect.writesAfterUnmount(), 0)
+} finally {
+  globalThis.fetch = originalFetch
+}
+
 let authorizationCount = 0
 const oauth = browserStatusHarness((runtime) => {
   const Panel = bybitOAuthSettings(runtime)

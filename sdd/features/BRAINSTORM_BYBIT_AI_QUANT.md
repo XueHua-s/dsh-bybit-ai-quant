@@ -61,7 +61,7 @@
 
 | Type | Location | Count | Notes |
 |------|----------|-------|-------|
-| Input files | `/Users/litlesnow/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt` | 1 | Product brief and architecture constraints. |
+| Input files | `$HOME/.codex/attachments/886f3b36-5cab-4ba1-bb1c-7ef525af0e6e/pasted-text-1.txt` | 1 | Product brief and architecture constraints. |
 | Output examples | Repository source and tests | 1 set | Existing TypeScript/Python code is implementation evidence, not a performance ground truth. |
 | Ground truth | Bybit Testnet account read results from prior session | 1 snapshot | Reported zero balance, no positions/orders and key identity as main account; no order was sent. Recheck before any future Testnet order. |
 | Related code | `src/`, `python/`, `package.json`, `cordis.patch.yml` | 1 set | Current state must be re-inspected; dirty worktree is not a released build. |

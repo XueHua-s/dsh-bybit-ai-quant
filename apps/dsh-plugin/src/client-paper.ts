@@ -1,22 +1,22 @@
 import type * as React from 'react'
 import type { PaperStatus } from '@bybit-quant/quant-api-client'
 import type { PaperStatusResult } from './lib/engine-paper.js'
+import type { Translate } from './client-types.js'
+import { runtimeText, type RuntimeLabel } from './client-runtime-strings.ts'
 
 type Context = Pick<PaperStatusResult, 'source' | 'environment' | 'synthetic' | 'configured' | 'control_enabled'>
 type FailureCode = Extract<PaperStatusResult, { ok: false }>['code']
 type Observation = Context & { data: PaperStatus | null; code: FailureCode | null }
 type View = {
   observation: Observation | null
-  issue: 'unavailable' | 'invalid_response' | null
+  issue: 'unavailable' | 'invalid_response' | 'timeout' | null
   pending: boolean
-  checked: boolean
 }
 type Owner = {
   pending: boolean
   closed: boolean
   controller: AbortController | null
   sessionId: string | null
-  observation: Observation | null
 }
 const failureCodes: readonly FailureCode[] = [
   'paper_disabled',
@@ -115,16 +115,16 @@ function consistent(data: PaperStatus): boolean {
 /** Owns one demand-driven request at a time; unmount aborts observation, never the paper service. */
 export function paperPanel(react: Pick<typeof React, 'createElement' | 'useState' | 'useEffect'>) {
   const h = react.createElement
-  return function PaperPanel() {
+  return function PaperPanel({ t }: { t?: Translate } = {}) {
+    const label = runtimeText(t)
     const [owner] = react.useState<Owner>(() => ({
       pending: false,
       closed: false,
       controller: null,
       sessionId: null,
-      observation: null,
     }))
     const [request, setRequest] = react.useState<boolean | null>(null)
-    const [view, setView] = react.useState<View>({ observation: null, issue: null, pending: false, checked: false })
+    const [view, setView] = react.useState<View>({ observation: null, issue: null, pending: false })
     react.useEffect(() => {
       owner.closed = false
       return () => {
@@ -136,6 +136,13 @@ export function paperPanel(react: Pick<typeof React, 'createElement' | 'useState
       if (request === null) return
       const controller = new AbortController()
       owner.controller = controller
+      // A stalled bridge must release the button even if it never settles after abort.
+      const deadline = setTimeout(() => {
+        controller.abort()
+        owner.controller = null
+        owner.pending = false
+        setView({ observation: null, issue: 'timeout', pending: false })
+      }, 5_000)
       async function run() {
         try {
           const response = await fetch('/api/bybit-quant/paper', {
@@ -155,15 +162,14 @@ export function paperPanel(react: Pick<typeof React, 'createElement' | 'useState
           )
             throw new Error('invalid_response')
           if (parsed.data !== null) owner.sessionId = parsed.data.session_id
-          owner.observation = parsed
-          setView({ observation: parsed, issue: null, pending: false, checked: true })
+          setView({ observation: parsed, issue: null, pending: false })
         } catch (error: unknown) {
           if (controller.signal.aborted || owner.closed) return
-          owner.observation = null
           const issue =
             error instanceof Error && error.message === 'invalid_response' ? 'invalid_response' : 'unavailable'
-          setView({ observation: null, issue, pending: false, checked: true })
+          setView({ observation: null, issue, pending: false })
         } finally {
+          clearTimeout(deadline)
           if (owner.controller === controller) {
             owner.controller = null
             owner.pending = false
@@ -171,96 +177,70 @@ export function paperPanel(react: Pick<typeof React, 'createElement' | 'useState
         }
       }
       void run()
-      return () => controller.abort()
+      return () => {
+        clearTimeout(deadline)
+        controller.abort()
+      }
     }, [request, owner])
     function check() {
       if (owner.closed || owner.pending) return
       owner.pending = true
-      setView((previous) => ({ ...previous, pending: true }))
+      setView({ observation: null, issue: null, pending: true })
       setRequest((previous) => (previous === null ? true : !previous))
     }
     const current = view.observation
     const data = current?.data
     const issue = view.issue ?? current?.code
-    const summary = view.pending
-      ? 'Checking status / 正在检查状态'
-      : (issue ??
-        (data
-          ? consistent(data)
-            ? data.state
-            : 'invalid_response · inconsistent state/liveness / 状态与进程不一致'
-          : view.checked
-            ? 'Unavailable / 无法连接'
-            : 'Not checked / 尚未检查'))
+    function summary() {
+      if (view.pending) return label('runtimeChecking')
+      if (issue === 'timeout') return label('runtimeTimeout')
+      if (issue === 'paper_disabled') return label('runtimePaperDisabled')
+      if (issue) return `${label(issue === 'invalid_response' ? 'runtimeInvalid' : 'runtimeUnavailable')} · ${issue}`
+      if (!data) return label('runtimeInitial')
+      if (!consistent(data)) return `${label('runtimePaperInconsistent')} · invalid_response`
+      return label(`runtimeState_${data.state}`)
+    }
+    const metric = (key: RuntimeLabel, value: string | number | boolean) => {
+      const text = typeof value === 'boolean' && t ? label(value ? 'runtimeYes' : 'runtimeNo') : String(value)
+      return h(
+        'div',
+        { key, className: 'bq-kv-item' },
+        h('span', { className: 'bq-meta-label' }, label(key), t ? '' : ': '),
+        h('strong', null, text),
+      )
+    }
     return h(
       'section',
-      { className: 'bq-card', style: { marginTop: '12px' }, 'aria-label': 'Native internal paper / 原生内部模拟' },
-      h('h2', { className: 'bq-card-title' }, 'Native internal paper / 原生内部模拟'),
-      h(
-        'p',
-        { className: 'bq-hint' },
-        'Synthetic · no exchange connection / 合成模拟 · 不连接交易所 · source: quant-engine-paper · environment: internal_paper',
-      ),
-      h(
-        'p',
-        { className: 'bq-hint' },
-        'Separate from legacy paper/AI books and Linear Testnet. / 独立于旧版模拟账本、AI 账本和 Linear Testnet。',
-      ),
-      h('div', { role: 'status', 'aria-live': 'polite' }, summary),
+      { className: 'bq-card', 'aria-label': label('runtimePaperTitle') },
+      h('h2', { className: 'bq-card-title' }, label('runtimePaperTitle')),
+      h('p', { className: 'bq-hint' }, label('runtimePaperIdentity'), ' · ', label('runtimePaperSource')),
+      h('p', { className: 'bq-hint' }, label('runtimePaperScope')),
+      h('div', { role: 'status' }, summary()),
       current
         ? h(
-            'p',
-            null,
-            `Configured / 已配置: ${String(current.configured)} · Controls enabled / 控制已启用: ${String(current.control_enabled)}`,
+            'div',
+            { className: 'bq-kv bq-account-values' },
+            metric('runtimeConfigured', current.configured),
+            metric('runtimeControls', current.control_enabled),
+            data ? metric('runtimeSession', data.session_id) : null,
+            data ? metric('runtimeState', label(`runtimeState_${data.state}`)) : null,
+            data ? metric('runtimeProcessAlive', data.native_process_alive) : null,
+            data ? metric('runtimeExecutionReady', data.ready) : null,
+            data ? metric('runtimeGeneration', data.generation) : null,
+            data ? metric('runtimeReservations', data.pending_reservations) : null,
+            data?.order_observation_latency_ms == null
+              ? null
+              : metric('runtimePaperLatency', `${data.order_observation_latency_ms.toFixed(1)} ms`),
           )
         : null,
-      data
-        ? h(
-            'p',
-            null,
-            `Session / 会话: ${data.session_id} · State / 状态: ${data.state} · Native process alive / 原生进程存活: ${String(data.native_process_alive)} · Execution ready / 执行就绪: ${String(data.ready)}`,
-          )
-        : null,
-      data
-        ? h(
-            'p',
-            null,
-            `Generation / 代次: ${data.generation} · Pending reservations / 待处理预留: ${data.pending_reservations}`,
-          )
-        : null,
-      data?.order_observation_latency_ms == null
-        ? null
-        : h(
-            'p',
-            null,
-            `Paper order observation / 模拟订单观测延迟: ${data.order_observation_latency_ms.toFixed(1)} ms`,
-          ),
-      data?.state === 'protected'
-        ? h(
-            'p',
-            { className: 'bq-hint' },
-            'protected · Check status; execution is not ready. / 受保护，请检查状态；执行未就绪。',
-          )
-        : null,
-      data?.state === 'stopping'
-        ? h(
-            'p',
-            { className: 'bq-hint' },
-            'Stop is in progress; cleanup is not confirmed. / 正在停止，尚未确认清理完成。',
-          )
-        : null,
-      data?.state === 'stopped'
-        ? h('p', { className: 'bq-hint' }, 'A new session requires operator setup. / 新会话需要操作员配置。')
-        : null,
-      h(
-        'p',
-        { className: 'bq-hint' },
-        'Status is observation-only. Start, stop, and order controls belong to the separately governed execution service. / 此处仅查看状态；启动、停止和订单控制属于独立治理的执行服务。',
-      ),
+      data?.state === 'protected' ? h('p', { className: 'bq-hint' }, label('runtimePaperProtected')) : null,
+      data?.state === 'stopping' ? h('p', { className: 'bq-hint' }, label('runtimePaperStopping')) : null,
+      data?.state === 'stopped' ? h('p', { className: 'bq-hint' }, label('runtimePaperStopped')) : null,
+      h('p', { className: 'bq-hint' }, label('runtimePaperReadOnly')),
       h(
         'button',
-        { type: 'button', className: 'bq-button', disabled: view.pending, onClick: check },
-        'Check status / 检查状态',
+        { type: 'button', className: 'bq-button', disabled: view.pending, 'aria-busy': view.pending, onClick: check },
+        label('runtimePaperCheck'),
       ),
     )
   }

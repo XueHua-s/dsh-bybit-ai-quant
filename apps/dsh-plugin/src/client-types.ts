@@ -11,6 +11,7 @@ export type PositionView = {
   avgPrice: number
   entryPrice?: number
   markPrice: number
+  staleMark?: boolean
   unrealizedPnlUsd: number
   unrealizedPnlPct?: number
   unrealizedPct?: number

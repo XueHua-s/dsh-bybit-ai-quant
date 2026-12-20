@@ -1,5 +1,6 @@
+import { bookTables } from './client-book-tables.js'
 import type { chartComponents } from './client-charts.js'
-import { fmtPct, fmtPrice, fmtQty, fmtUsd, tone } from './client-format.js'
+import { fmtPct, fmtUsd, tone } from './client-format.js'
 import type { AiView, Translate } from './client-types.js'
 
 export function aiSummaryComponents(
@@ -7,6 +8,7 @@ export function aiSummaryComponents(
   Sparkline: ReturnType<typeof chartComponents>['Sparkline'],
 ) {
   const h = React.createElement
+  const { positions } = bookTables(h)
 
   /** The AI decision card: book, scorecard, and the latest verdict. */
   function AiPanel({ ai, t }: { ai: AiView | null; t: Translate }) {
@@ -51,6 +53,8 @@ export function aiSummaryComponents(
           valueClass: '',
         }),
       ),
+      ai.openPositions?.some((position) => position.staleMark) &&
+        h('p', { className: 'bq-hint' }, t('estimatedEquity')),
       h(Sparkline, { curve: ai.curve }),
       last === null
         ? null
@@ -79,46 +83,7 @@ export function aiSummaryComponents(
           ),
       (ai.openPositions ?? []).length === 0
         ? h('div', { className: 'bq-empty' }, t('aiNoOpen'))
-        : h(
-            'table',
-            { className: 'bq-table' },
-            h(
-              'thead',
-              null,
-              h(
-                'tr',
-                null,
-                h('th', null, t('colSymbol')),
-                h('th', { className: 'bq-num' }, t('colQty')),
-                h('th', { className: 'bq-num' }, t('colAvg')),
-                h('th', { className: 'bq-num' }, t('colMark')),
-                h('th', { className: 'bq-num' }, t('colPnl')),
-              ),
-            ),
-            h(
-              'tbody',
-              null,
-              ai.openPositions.map((position) =>
-                h(
-                  'tr',
-                  { key: `${position.symbol}-${position.side}` },
-                  h('td', null, position.symbol, h('span', { className: 'bq-meta-label' }, ` ${position.side}`)),
-                  h('td', { className: 'bq-num' }, fmtQty(position.qty)),
-                  h('td', { className: 'bq-num' }, fmtPrice(position.entryPrice ?? position.avgPrice)),
-                  h(
-                    'td',
-                    { className: 'bq-num' },
-                    fmtPrice(position.markPrice ?? position.entryPrice ?? position.avgPrice),
-                  ),
-                  h(
-                    'td',
-                    { className: `bq-num ${tone(position.unrealizedPnlUsd)}` },
-                    `${fmtUsd(position.unrealizedPnlUsd)} (${fmtPct(position.unrealizedPct ?? 0)})`,
-                  ),
-                ),
-              ),
-            ),
-          ),
+        : positions(ai.openPositions, t, 'ai'),
     )
   }
 

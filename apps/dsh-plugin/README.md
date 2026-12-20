@@ -1,6 +1,6 @@
 # Bybit Quant for DeepSeek Harness
 
-Bundle 1.8.5 · Python engine 0.5.5
+Bundle 1.8.6 · Python engine 0.5.5
 
 Install this archive from the **Plugins** panel in DeepSeek Harness. Keep
 the archive in a persistent directory because the Profile records its path.
@@ -13,6 +13,12 @@ a separate native owner and explicit approval.
 The OAuth connection above needs no extra configuration Bundle.
 The official **Plugin Manager** manages installation, enabling, replacement and removal.
 Keep its managed Profile files unchanged.
+
+## Using the panel
+
+Enter a symbol and press Enter or **Apply**. Escape restores the active symbol. Chart filters only affect the display. Toggle MA20 and MA50 independently. Focus the chart and use the arrow keys to inspect candles, or Home and End to reach either edge. Section shortcuts open their target and move focus. Narrow panels use **Jump to section**. Wide tables scroll independently.
+
+Account connection, public prices and execution approval have separate indicators. Retry a failed read from its own section. Keep credentials, authorization codes and account screenshots out of chat and public issues.
 
 ## Advanced nonsecret configuration
 
@@ -52,10 +58,10 @@ For a Mainnet rollout, authorize from the Bybit main account and select the exis
 Use **Link the independent Mainnet engine** with the local launcher's one-time code to create an encrypted
 source for preflight. The owner checks the signed permission list
 and refuses extra scopes such as wallet transfers. Keep the scheduler off while verifying
-signed reads and protected startup. [Mainnet OAuth setup](https://github.com/XueHua-s/dsh_bybit_plugin/blob/codex/bybit-ai-quant-sdd/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
+signed reads and protected startup. [Mainnet OAuth setup](https://github.com/XueHua-s/dsh_bybit_plugin/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
 
 Complete the first native order locally, then confirm the venue order and fill against the ledger
-before enabling unattended scheduling. [Mainnet owner guide](https://github.com/XueHua-s/dsh_bybit_plugin/blob/codex/bybit-ai-quant-sdd/docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
+before enabling unattended scheduling. [Mainnet owner guide](https://github.com/XueHua-s/dsh_bybit_plugin/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
 
 Ordinary charts, backtests and local paper/AI tools use public Mainnet prices. The Testnet
 instruments/watchlist panel and research team use public Testnet data. That panel uses Mainnet

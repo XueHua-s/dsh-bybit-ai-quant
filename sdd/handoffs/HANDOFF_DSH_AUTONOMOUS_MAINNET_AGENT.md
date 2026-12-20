@@ -73,7 +73,7 @@
 ## Resume
 
 ```text
-Continue DSH_AUTONOMOUS_MAINNET_AGENT in /Users/litlesnow/Desktop/Project/幻方量化/bybit-quant on codex/bybit-ai-quant-sdd. Read sdd/handoffs/HANDOFF_DSH_AUTONOMOUS_MAINNET_AGENT.md, sdd/features/DEFINE_DSH_AUTONOMOUS_MAINNET_AGENT.md, sdd/features/DESIGN_DSH_AUTONOMOUS_MAINNET_AGENT.md and the Build Report. Preserve the existing working tree.
+Continue DSH_AUTONOMOUS_MAINNET_AGENT in $HOME/Desktop/Project/幻方量化/bybit-quant on codex/bybit-ai-quant-sdd. Read sdd/handoffs/HANDOFF_DSH_AUTONOMOUS_MAINNET_AGENT.md, sdd/features/DEFINE_DSH_AUTONOMOUS_MAINNET_AGENT.md, sdd/features/DESIGN_DSH_AUTONOMOUS_MAINNET_AGENT.md and the Build Report. Preserve the existing working tree.
 
 1. The operator-controlled persistent database is `~/.bybit-quant-mainnet/mainnet-owner.sqlite`. It is at `0035_mainnet_proposal_timing` and has a checksum-verified 0034 backup. Keep credentials outside the repository.
 2. When Bybit can reissue the signing credential for the existing AI subaccount, retrieve it through local OAuth and verify it with the signed GET-only preflight in `docs/runbooks/mainnet-reconciliation-owner.md`. Start the owner with observation only and verify `protected: true`, complete reconciliation and `order_submission_allowed: false` before configuring the reviewed control and order sockets for local takeover.

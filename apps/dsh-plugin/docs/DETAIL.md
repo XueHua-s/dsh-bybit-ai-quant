@@ -149,7 +149,7 @@ Do not edit managed Profile files. [Configuration Bundle steps](https://github.c
 | `aiBackgroundLoopEnabled` | `false` | Opt in to periodic bounded Agent cycles. Native Testnet strategy requests additionally require the separate owner, proposal scope and grant described above |
 | `testnetProposalSocket` | — | Separate native Testnet strategy-request capability. Observation or OAuth alone grants no execution |
 | `aiBackgroundLoopIntervalMs` | `900000` | Cycle cadence, clamped to 1 minute–24 hours |
-| `aiBackgroundEnvironment` | `testnet` | `testnet` or `internal_paper`. Demo and Mainnet are rejected |
+| `aiBackgroundEnvironment` | `testnet` | `testnet`, `internal_paper` or `live`. Live requires the separate native proposal connection, an approved strategy and a current owner grant. Demo is unavailable |
 
 Authorize an AI sub-account from the repository root with `pnpm --filter @bybit-quant/dsh-plugin oauth -- start`
 for Testnet, or add `--env=live` for Mainnet. Keep `start` running through the Bybit browser

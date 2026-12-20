@@ -12,7 +12,7 @@ One synthetic ephemeral capability was generated inside the orchestrator with `s
 
 ## Actual commands and exits
 
-Working directory: `/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant`.
+Working directory: `$HOME/Desktop/Project/幻方量化/bybit-quant`.
 
 | Command | Exit | Evidence |
 | --- | ---: | --- |

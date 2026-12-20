@@ -10,7 +10,7 @@ Read `AGENTS.md`; project-local `sdd-design` (including canonical template/proto
 
 | Actual inspection command | Exit | Finding |
 |---|---:|---|
-| `rg -n "bybit-quant\|DSH\|paper\|execution cutover" /Users/litlesnow/.codex/memories/MEMORY.md` using ordinary regex alternation in the actual call |0 | Only unrelated Godot paper matches; no relevant memory used |
+| `rg -n "bybit-quant\|DSH\|paper\|execution cutover" $HOME/.codex/memories/MEMORY.md` using ordinary regex alternation in the actual call |0 | Only unrelated Godot paper matches; no relevant memory used |
 | `cat AGENTS.md` and the two project skill files; subsequent template/reference reads |0 | Project boundaries and canonical design structure |
 | `rg --files sdd/features apps/dsh-plugin packages/ts` |0 | Actual current file manifest candidates |
 | `cat sdd/features/BRAINSTORM_BYBIT_AI_QUANT.md`; `cat sdd/features/DEFINE_BYBIT_AI_QUANT.md` |0 | Full requirements retained; product LLM Prompts=true |

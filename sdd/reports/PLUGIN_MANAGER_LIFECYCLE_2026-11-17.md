@@ -7,7 +7,7 @@ Scope: official Harness UI lifecycle for the local Bybit Bundle. No managed prof
 
 | Action | Method | Observed result |
 |---|---|---|
-| Install local Bundle | Harness → Plugins → Add plugin → Install third-party plugin → local directory `/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant/apps/dsh-plugin` | UI reported installed `@bybit-quant/dsh-plugin`, version `1.4.5`. |
+| Install local Bundle | Harness → Plugins → Add plugin → Install third-party plugin → local directory `$REPO_ROOT/apps/dsh-plugin` | UI reported installed `@bybit-quant/dsh-plugin`, version `1.4.5`. |
 | Enable | Harness Plugin Manager `立即启用` | Plugin row showed enabled and one running component. |
 | Detail resource | Harness plugin detail view after install | English `docs/DETAIL.md` rendered; prior “invalid detail file” diagnostic was absent. |
 
@@ -39,7 +39,7 @@ Status: **BLOCKED — no safe disposable profile or standalone manager was avail
 |---|---|---|
 | Standalone manager executable | `command -v plugin_manager || true; command -v dsh || true` | Neither command printed a path. The shell `PATH` was also printed and contained no discovered manager command. |
 | Existing profile candidates | `find "$HOME/Library" -maxdepth 5 -iname '*profile*' -path '*DeepSeek*' -print 2>/dev/null \| head -50` | No candidate paths were returned. This bounded search does not prove that no profile exists elsewhere. |
-| Official Harness UI | Read-only inspection of running app `com.deepseek.dsh`, Plugins detail page | UI showed Bybit quant `@bybit-quant/dsh-plugin` v1.4.5 enabled, one component running, and source path `/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant/apps/dsh-plugin`. This is the active Harness profile, not an identified disposable profile. |
+| Official Harness UI | Read-only inspection of running app `com.deepseek.dsh`, Plugins detail page | UI showed Bybit quant `@bybit-quant/dsh-plugin` v1.4.5 enabled, one component running, and source path `$REPO_ROOT/apps/dsh-plugin`. This is the active Harness profile, not an identified disposable profile. |
 
 Repository search: `rg -n "plugin_manager|install_bundle" scripts package.json .agents --glob '!**/node_modules/**'` returned `rg: scripts: No such file or directory (os error 2)`; there is no repository `scripts/` directory at this checkout. Separate search results found no standalone manager integration entry point. The canonical method noted in `DESIGN_BYBIT_AI_QUANT.md` is the installed official manager's `install_bundle`/upgrade/uninstall flow, but no callable API/CLI was discovered here.
 
@@ -64,12 +64,12 @@ The run used `DSH_HOME=/tmp/bybit-dsh-lifecycle-proof.LTKXRe` and profile `sdk` 
 | Step | Exact command | Exit | Evidence |
 |---|---|---:|---|
 | Template/config discovery | `DSH_BIN=/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh; "$DSH_BIN" --profile sdk --dump-config` | 0 | Official SDK template contains `tool-plugin-manager` enabled. |
-| Install local bundle | `"$DSH_BIN" plugin --profile sdk add "/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant/apps/dsh-plugin"` | 0 | pnpm v11.28.5 added `@bybit-quant/dsh-plugin` 1.4.5 as a `link:` dependency; profile bundle list appended the package. |
+| Install local bundle | `"$DSH_BIN" plugin --profile sdk add "$REPO_ROOT/apps/dsh-plugin"` | 0 | pnpm v11.28.5 added `@bybit-quant/dsh-plugin` 1.4.5 as a `link:` dependency; profile bundle list appended the package. |
 | Uninstall local bundle | `"$DSH_BIN" plugin --profile sdk remove '@bybit-quant/dsh-plugin'` | 0 | pnpm removed the dependency; profile bundle list returned to `@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-sdk-app`. |
-| Reinstall local bundle | `"$DSH_BIN" plugin --profile sdk add "/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant/apps/dsh-plugin"` | 0 | pnpm re-added `@bybit-quant/dsh-plugin` 1.4.5 and the bundle list appended it again. |
+| Reinstall local bundle | `"$DSH_BIN" plugin --profile sdk add "$REPO_ROOT/apps/dsh-plugin"` | 0 | pnpm re-added `@bybit-quant/dsh-plugin` 1.4.5 and the bundle list appended it again. |
 | Registry/version probe for upgrade | `"$DSH_BIN" plugin --profile sdk view '@bybit-quant/dsh-plugin' versions --json` | 1 | Official pnpm returned `ERR_PNPM_FETCH_404` for `https://registry.npmjs.org/@bybit-quant%2Fdsh-plugin`; DSH recorded the diagnostic at `/tmp/bybit-dsh-lifecycle-proof.LTKXRe/profiles/sdk/.plugin-manager/logs/operation-ucRWLl/pnpm.log`. |
 
-The disposable profile's post-install manifest contained only the safe fields `name: dsh-profile-sdk`, the local `link:/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant/apps/dsh-plugin` dependency, and the ordered bundle list. No credential file was read. The temporary profile hashes after the first install were `package.json=e31514e486193db1288719ba756b6f634d73f05838c237d7679dd8975e71ad86`, `pnpm-lock.yaml=926842014ad231aa0c6fcd9dece0a8951eb3bcc2dddd93e425be414aa6273dc3`, `cordis.patch.yml=ef189a8c27db6d63930aa3046a3040482e952eafcb7487c644d508e8d461f027`, and `pnpm-workspace.yaml=ae7c5b68e2f157528e62885804e69e88583897b775e03c86fcbe52feaf498aba`. After uninstall/reinstall, the expected dependency manifest changed to `package.json=a2166e8dbdd4e0283c6ff1e08985ea980876d6fd3ec390024b927458ad2dea22`; lockfile, patch, and workspace hashes remained identical. These are disposable-profile receipts, not claims about the active Harness profile.
+The disposable profile's post-install manifest contained only the safe fields `name: dsh-profile-sdk`, the local `link:$REPO_ROOT/apps/dsh-plugin` dependency, and the ordered bundle list. No credential file was read. The temporary profile hashes after the first install were `package.json=e31514e486193db1288719ba756b6f634d73f05838c237d7679dd8975e71ad86`, `pnpm-lock.yaml=926842014ad231aa0c6fcd9dece0a8951eb3bcc2dddd93e425be414aa6273dc3`, `cordis.patch.yml=ef189a8c27db6d63930aa3046a3040482e952eafcb7487c644d508e8d461f027`, and `pnpm-workspace.yaml=ae7c5b68e2f157528e62885804e69e88583897b775e03c86fcbe52feaf498aba`. After uninstall/reinstall, the expected dependency manifest changed to `package.json=a2166e8dbdd4e0283c6ff1e08985ea980876d6fd3ec390024b927458ad2dea22`; lockfile, patch, and workspace hashes remained identical. These are disposable-profile receipts, not claims about the active Harness profile.
 
 ### Acceptance boundary
 
@@ -108,7 +108,7 @@ and no credential, account, endpoint or order data was read.
 |---|---|---:|---|
 | Version | `dsh --version` | 0 | `0.2.2-rc.5` |
 | Template discovery | `dsh --profile sdk --dump-config` | 0 | Official SDK template rendered successfully in the temporary profile. |
-| Install current source | `dsh plugin --profile sdk add "/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant/apps/dsh-plugin"` | 0 | Profile dependency resolved as `link:/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant/apps/dsh-plugin`; package version was `1.4.5`. |
+| Install current source | `dsh plugin --profile sdk add "$REPO_ROOT/apps/dsh-plugin"` | 0 | Profile dependency resolved as `link:$REPO_ROOT/apps/dsh-plugin`; package version was `1.4.5`. |
 | Remove current source | `dsh plugin --profile sdk remove '@bybit-quant/dsh-plugin'` | 0 | Dependency and selected bundle entry were removed from the temporary profile. |
 
 The package was also packed from the current source as

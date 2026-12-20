@@ -1,5 +1,6 @@
 import type * as React from 'react'
 import type { Translate } from './client-types.js'
+import { INTERVAL_ALIASES } from './lib/bybit-constants.ts'
 import {
   SETTINGS_PANEL_PATH,
   SETTINGS_PERMISSION_CHECK_TIMEOUT_MS,
@@ -7,6 +8,7 @@ import {
   type PermissionCheck,
 } from './settings-panel-contract.ts'
 import { bybitOAuthSettings } from './client-bybit-oauth.ts'
+import { jumpToPanel } from './client-navigation.ts'
 
 const environmentLabel = { testnet: 'envTestnet', demo: 'envDemo', live: 'envLive', internal_paper: 'riskPaper' }
 const loopLabel = {
@@ -61,15 +63,13 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
         ),
       ),
     )
-  const link = (id: string, title: string) =>
+  const jump = (target: 'strategy' | 'risk', title: string) =>
     h(
-      'a',
+      'button',
       {
-        href: `#${id}`,
-        onClick: () => {
-          const details = document.getElementById(id)
-          if (details instanceof HTMLDetailsElement) details.open = true
-        },
+        type: 'button',
+        className: 'bq-button',
+        onClick: (event: React.MouseEvent<HTMLButtonElement>) => jumpToPanel(event.currentTarget, target),
       },
       title,
     )
@@ -77,6 +77,7 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
   return function SettingsPanel({ t }: { t: Translate }) {
     const [open, setOpen] = react.useState(false)
     const [data, setData] = react.useState<DashboardSettings | 'unavailable' | null>(null)
+    const [reload, requestReload] = react.useState(0)
     const [check, setCheck] = react.useState(0)
     const [permission, setPermission] = react.useState<PermissionCheck | 'checking' | 'unavailable' | null>(null)
     const settings = typeof data === 'object' ? data : null
@@ -87,13 +88,26 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
       const controller = new AbortController()
       void settingsData<DashboardSettings>(SETTINGS_PANEL_PATH, controller.signal)
         .then((value) => {
-          if (!controller.signal.aborted) setData(value)
+          if (controller.signal.aborted) return
+          if (
+            !['testnet', 'demo', 'live'].includes(value.environment) ||
+            typeof value.symbol !== 'string' ||
+            (value.category !== 'linear' && value.category !== 'spot') ||
+            !Array.isArray(value.watchlist) ||
+            !value.watchlist.every((entry) => typeof entry === 'string') ||
+            !Array.isArray(value.timeframes) ||
+            !value.timeframes.every((entry) => typeof entry === 'string') ||
+            !value.risk ||
+            !value.automation
+          )
+            throw new Error('settings_unavailable')
+          setData(value)
         })
         .catch(() => {
           if (!controller.signal.aborted) setData('unavailable')
         })
       return () => controller.abort()
-    }, [open])
+    }, [open, reload])
     react.useEffect(() => {
       if (!open || environment === undefined || (environment !== 'testnet' && check === 0)) return
       const controller = new AbortController()
@@ -101,7 +115,17 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
       setPermission('checking')
       void settingsData<PermissionCheck>(`${SETTINGS_PANEL_PATH}?view=permissions`, controller.signal, timeout)
         .then((value) => {
-          if (!controller.signal.aborted) setPermission(value.environment === environment ? value : 'unavailable')
+          if (controller.signal.aborted) return
+          if (
+            value.environment !== environment ||
+            (value.status === 'verified' &&
+              (!Array.isArray(value.permissions) ||
+                !value.permissions.every((entry) => typeof entry === 'string') ||
+                !['read_only', 'read_write'].includes(value.access) ||
+                value.testnet === null))
+          )
+            throw new Error('permissions_unavailable')
+          setPermission(value)
         })
         .catch(() => {
           if (!controller.signal.aborted) setPermission('unavailable')
@@ -192,6 +216,7 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
             className: 'bq-button',
             type: 'button',
             disabled: permission === 'checking',
+            'aria-busy': permission === 'checking',
             onClick: refreshPermissions,
           },
           t(environment === 'testnet' ? 'settingsRecheck' : 'settingsCheck'),
@@ -246,6 +271,7 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
           const visible = event.currentTarget.open
           setOpen(visible)
           if (!visible) {
+            requestReload(0)
             setCheck(0)
             setPermission(null)
             setData(null)
@@ -254,7 +280,27 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
       },
       h('summary', { className: 'bq-instrument-title' }, t('settingsTitle')),
       !settings
-        ? h('p', { role: 'status' }, t(data === 'unavailable' ? 'settingsUnavailable' : 'loading'))
+        ? h(
+            'div',
+            null,
+            h('p', { role: 'status' }, t(data === 'unavailable' ? 'settingsUnavailable' : 'loading')),
+            data === 'unavailable' || reload > 0
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'bq-button',
+                    disabled: data === null,
+                    'aria-busy': data === null,
+                    onClick: () => {
+                      setData(null)
+                      requestReload((value) => value + 1)
+                    },
+                  },
+                  t('settingsRetry'),
+                )
+              : null,
+          )
         : h(
             'div',
             null,
@@ -267,14 +313,25 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
               facts(
                 [
                   ['settingsDefaultSymbol', settings.symbol],
-                  ['settingsDefaultMarket', settings.category],
+                  [
+                    'settingsDefaultMarket',
+                    t(settings.category === 'linear' ? 'instrumentPerpetual' : 'instrumentSpot'),
+                  ],
                   ['settingsWatchlist', settings.watchlist.join(' · ') || t('settingsWatchlistEmpty')],
-                  ['settingsPeriods', settings.timeframes.join(' · ')],
+                  [
+                    'settingsPeriods',
+                    settings.timeframes
+                      .map(
+                        (code) =>
+                          Object.keys(INTERVAL_ALIASES).find((label) => INTERVAL_ALIASES[label] === code) ?? code,
+                      )
+                      .join(' · '),
+                  ],
                   ['settingsFee', `${settings.backtestFeeBps} bps`],
                 ],
                 t,
               ),
-              link('bybit-quant-strategy', t('settingsStrategyDefaults')),
+              jump('strategy', t('settingsStrategyDefaults')),
             ),
             h(
               'section',
@@ -292,7 +349,7 @@ export function settingsPanel(react: Pick<typeof React, 'createElement' | 'useSt
                 ],
                 t,
               ),
-              link('bybit-quant-risk', t('settingsNativeRisk')),
+              jump('risk', t('settingsNativeRisk')),
             ),
             h(
               'section',

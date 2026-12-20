@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   buildCiArtifacts,
   checkBundleGuides,
+  checkBundleNotices,
   scanArtifacts,
   unpackArtifact,
   pullRequestCheckoutKind,
@@ -92,8 +93,48 @@ try {
     assert.equal(spawnSync('tar', ['-czf', archive, '-C', source, ...members]).status, 0)
     return archive
   }
-  const normal = pack('normal.tgz', 'package/docs/ordinary.md')
-  assert.deepEqual(unpackArtifact(normal, join(directory, 'normal'), 'bundle'), ['package/docs/ordinary.md'])
+  mkdirSync(join(source, 'package/dist/cli'), { recursive: true })
+  writeFileSync(join(source, 'package/dist/cli/backup.js'), '// Compiled operator entry.\n')
+  const publicFiles = ['package/docs/ordinary.md', 'package/dist/cli/backup.js']
+  const normal = pack('normal.tgz', ...publicFiles)
+  assert.deepEqual(unpackArtifact(normal, join(directory, 'normal'), 'bundle'), publicFiles)
+  mkdirSync(join(source, 'package/scripts/fixtures'), { recursive: true })
+  const fixture = 'package/scripts/fixtures/probe.ts'
+  writeFileSync(join(source, fixture), '// Development only.\n')
+  const withScripts = pack('scripts.tgz', ...publicFiles, fixture)
+  assert.throws(
+    () => unpackArtifact(withScripts, join(directory, 'scripts'), 'bundle'),
+    /outside the allowed package files/u,
+  )
+  const bundle = join(source, 'package')
+  const notices = join(bundle, 'docs/THIRD_PARTY_NOTICES.txt')
+  const parserNotice = join(bundle, 'docs/LICENSE-parse-xml.txt')
+  const docs = new URL('../apps/dsh-plugin/docs/', import.meta.url)
+  const original = readFileSync(new URL('THIRD_PARTY_NOTICES.txt', docs), 'utf8')
+  copyFileSync(new URL('LICENSE-parse-xml.txt', docs), parserNotice)
+  writeFileSync(notices, original)
+  const checkNotices = () => checkBundleNotices(bundle)
+  const sources = [
+    'ajv',
+    'fast-uri',
+    'fast-deep-equal',
+    'json-schema-traverse',
+    'openapi-fetch',
+    '@rgrove/parse-xml',
+  ].map((name) => `../../../node_modules/.pnpm/vendor/node_modules/${name}/index.js`)
+  const map = join(bundle, 'dist/index.js.map')
+  assert.throws(checkNotices, /source map/u)
+  writeFileSync(map, JSON.stringify({ sources: [...sources, '../node_modules/new-module/index.js'] }))
+  assert.throws(checkNotices, /source map/u)
+  writeFileSync(map, JSON.stringify({ sources: [...sources, '../src/index.ts'] }))
+  checkNotices()
+  for (const changed of [original.replace('fast-uri@', 'fast-uri@0.'), original.replace('Redistribution', 'Removed')]) {
+    writeFileSync(notices, changed)
+    assert.throws(checkNotices, /THIRD_PARTY_NOTICES/u)
+  }
+  writeFileSync(notices, original)
+  writeFileSync(parserNotice, 'ISC License\n')
+  assert.throws(checkNotices, /LICENSE-parse-xml/u)
   writeFileSync(join(source, 'package/.env'), 'PUBLIC_FIXTURE_ONLY=true\n')
   assert.throws(
     () => unpackArtifact(pack('forbidden.tgz', 'package/.env'), join(directory, 'forbidden'), 'bundle'),

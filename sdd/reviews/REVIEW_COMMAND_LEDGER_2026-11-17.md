@@ -24,7 +24,7 @@ Preliminary SQLite loophole reproduction used an independent `sqlite3` in-memory
 
 ## Real command evidence
 
-All commands ran from `/Users/litlesnow/Desktop/Project/幻方量化/bybit-quant` unless stated otherwise.
+All commands ran from `$HOME/Desktop/Project/幻方量化/bybit-quant` unless stated otherwise.
 
 | Command | Exit | Result |
 |---|---:|---|

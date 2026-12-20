@@ -23,7 +23,7 @@ Bundle 1.8.6 · Python 引擎 0.5.5
 
 升级或回退时先保留配置归档，再通过管理器移除配置层。替换并启用目标产品后，重新安装并启用保留的配置 Bundle。核对生效设置后再恢复服务。
 
-[配置 Bundle 步骤](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/desktop-public-market.md#apply-a-configuration-only-bundle) · [安装、替换与回退手册](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md#install-or-replace)
+[配置 Bundle 步骤](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/desktop-public-market.md#apply-a-configuration-only-bundle) · [安装、替换与回退手册](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md#install-or-replace)
 
 ## 执行与调度边界
 
@@ -33,13 +33,13 @@ Bundle 1.8.6 · Python 引擎 0.5.5
 
 主网运行时，请在新的 Python 3.12 环境安装同一份已校验下载中的六个 wheel，保留原环境以便回退。引擎 0.5.5 需要 quant-execution 0.1.1 或更新版本，旧包可能缺少启动所需的代理模块。本次配套的 quant-data 0.2.2 使用 Alembic 迁移 `0035_mainnet_proposal_timing`。
 
-部署主网时，在浏览器以 Bybit 主账户完成授权，再按 UID 选择已有的 AI 子账户。使用「连接独立主网引擎」填写本机启动器的一次性码，生成供签名预检读取的加密文件。执行进程核对签名返回的权限，发现钱包划转等额外权限时拒绝接入。执行签名读取和保护启动期间保持调度关闭。[主网 OAuth 接入步骤](https://github.com/XueHua-s/dsh_bybit_plugin/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
+部署主网时，在浏览器以 Bybit 主账户完成授权，再按 UID 选择已有的 AI 子账户。使用「连接独立主网引擎」填写本机启动器的一次性码，生成供签名预检读取的加密文件。执行进程核对签名返回的权限，发现钱包划转等额外权限时拒绝接入。执行签名读取和保护启动期间保持调度关闭。[主网 OAuth 接入步骤](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
 
-在本机完成首笔原生订单，核对交易所订单及成交与账本一致后，再启用无人值守调度。[主网执行手册](https://github.com/XueHua-s/dsh_bybit_plugin/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
+在本机完成首笔原生订单，核对交易所订单及成交与账本一致后，再启用无人值守调度。[主网执行手册](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
 
 普通图表、回测和本机模拟/AI 工具使用公开主网价格。Testnet 的品种/观察列表面板及研究团队使用公开 Testnet 行情。Demo/Live 的该面板使用主网公开行情。签名账户视图来自所选原生进程。安装 Bundle 不会自动启动独立 Python 行情或账户服务。
 
-独立凭证和终端 OAuth 命令的新敏感写入改为加密。旧文件继续可读，只有显式 `protect` 才无需重输地迁移。参见[密钥保管、headless 配置与回滚](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/credential-storage.md)。
+独立凭证和终端 OAuth 命令的新敏感写入改为加密。旧文件继续可读，只有显式 `protect` 才无需重输地迁移。参见[密钥保管、headless 配置与回滚](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/credential-storage.md)。
 
 窄屏上的账户及订单、成交历史表会完整显示品种、方向和金额。在表格内横滑，或用 Tab 聚焦表格后按方向键，可查看其余列。
 
@@ -76,7 +76,7 @@ npm run backup -- create "$STATE_FILE" "$BACKUP_FILE"
 npm run backup -- restore "${BACKUP_FILE}.manifest.json"
 ```
 
-省略 `BACKUP_FILE` 会保存到 `$STATE_FILE.bak`。恢复命令会先校验内容，再替换清单中记录的状态文件。面板上一次保存的内容位于 `$STATE_FILE.previous`。如果备份中断，请将清单与旁边的 `.manifest.json.work` 目录一起保留，直到下一次备份成功。原生交易数据库使用单独的迁移和恢复流程。[备份与升级手册](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md)
+省略 `BACKUP_FILE` 会保存到 `$STATE_FILE.bak`。恢复命令会先校验内容，再替换清单中记录的状态文件。面板上一次保存的内容位于 `$STATE_FILE.previous`。如果备份中断，请将清单与旁边的 `.manifest.json.work` 目录一起保留，直到下一次备份成功。原生交易数据库使用单独的迁移和恢复流程。[备份与升级手册](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md)
 
 ## Demo 与旧 Profile 文件隔离
 

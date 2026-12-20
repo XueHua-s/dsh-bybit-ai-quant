@@ -10,7 +10,7 @@
 
 ## Review checklist
 
-- [ ] Handwritten source files remain within the 500-line limit, use strict TypeScript without `any`, and keep logic at the owning boundary ([architecture](https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/docs/architecture.md), [AGENTS.md](https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/AGENTS.md)).
+- [ ] Handwritten source files remain within the 500-line limit, use strict TypeScript without `any`, and keep logic at the owning boundary ([architecture](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/main/docs/architecture.md), [AGENTS.md](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/main/AGENTS.md)).
 - [ ] Behavior changes include fixture-based regression tests covering expected outputs and error/refusal paths; no test connects to Mainnet or submits live orders.
 - [ ] Applicable bilingual docs (`README.md`, `README.zh-CN.md`), `CHANGELOG.md`, UI strings (EN/ZH), `docs/supported-matrix.md`, `docs/architecture.md`, `llms.txt`, `llms-full.txt`, and runbooks are updated together.
 - [ ] Dependency changes include regenerated SBOMs (`pnpm run sbom` and `pnpm exec nx run quant-data:sbom`) and checked third-party notices.

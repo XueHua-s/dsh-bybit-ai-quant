@@ -3,11 +3,11 @@
   "version": "1.8.6",
   "private": true,
   "description": "Bybit quant toolkit for DeepSeek Harness",
-  "homepage": "https://github.com/XueHua-s/dsh_bybit_plugin#readme",
+  "homepage": "https://github.com/XueHua-s/dsh-bybit-ai-quant#readme",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/XueHua-s/dsh_bybit_plugin.git"
+    "url": "git+https://github.com/XueHua-s/dsh-bybit-ai-quant.git"
   },
   "files": [
     "dist",

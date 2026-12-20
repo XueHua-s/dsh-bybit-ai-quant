@@ -2,7 +2,7 @@
 
 > Safety-first Bybit quantitative trading, multi-role AI research, NautilusTrader backtesting, and risk-gated execution plugin for DeepSeek Harness (DSH). Nx + pnpm TypeScript monorepo with a uv Python engine workspace.
 
-Repository: https://github.com/XueHua-s/dsh_bybit_plugin
+Repository: https://github.com/XueHua-s/dsh-bybit-ai-quant
 Current versions:
 - DSH Bundle (`@bybit-quant/dsh-plugin`): `1.8.6`
 - Python Engine (`bybit-quant-engine`): `0.5.5`

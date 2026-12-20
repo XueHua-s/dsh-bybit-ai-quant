@@ -31,7 +31,7 @@ Use a separate configuration-only Bundle only when connecting a native service o
 
 For upgrade or rollback, retain the configuration archive. Remove its layer through the manager before replacing the product. Install and enable the chosen product archive. Reinstall and enable the retained configuration Bundle after it. Verify the resulting settings before resuming services.
 
-[Prepare a configuration-only Bundle](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/desktop-public-market.md#apply-a-configuration-only-bundle) · [Install, replace and roll back](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md#install-or-replace)
+[Prepare a configuration-only Bundle](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/desktop-public-market.md#apply-a-configuration-only-bundle) · [Install, replace and roll back](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md#install-or-replace)
 
 ## Execution and scheduling boundary
 
@@ -40,7 +40,7 @@ For upgrade or rollback, retain the configuration archive. Remove its layer thro
 native Testnet or Mainnet owners can submit scoped orders only after account, grant,
 reconciliation and risk checks. OAuth alone does not authorize execution. Mainnet is protected
 by default, and a connection or accepted request does not guarantee a fill. See the
-[Testnet owner guide](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/testnet-reconciliation-owner.md) and [Mainnet owner guide](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/mainnet-reconciliation-owner.md) for their separate controls.
+[Testnet owner guide](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/testnet-reconciliation-owner.md) and [Mainnet owner guide](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/mainnet-reconciliation-owner.md) for their separate controls.
 
 `aiBackgroundLoopEnabled` defaults to false. Ordinary Testnet cycles record simulated decisions.
 Internal-paper mode uses its separate synthetic service. Native Testnet strategy requests require
@@ -58,10 +58,10 @@ For a Mainnet rollout, authorize from the Bybit main account and select the exis
 Use **Link the independent Mainnet engine** with the local launcher's one-time code to create an encrypted
 source for preflight. The owner checks the signed permission list
 and refuses extra scopes such as wallet transfers. Keep the scheduler off while verifying
-signed reads and protected startup. [Mainnet OAuth setup](https://github.com/XueHua-s/dsh_bybit_plugin/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
+signed reads and protected startup. [Mainnet OAuth setup](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#connect-with-bybit-oauth)
 
 Complete the first native order locally, then confirm the venue order and fill against the ledger
-before enabling unattended scheduling. [Mainnet owner guide](https://github.com/XueHua-s/dsh_bybit_plugin/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
+before enabling unattended scheduling. [Mainnet owner guide](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/2397c3feb2142a9b1848b68d2b525ca14683ba05/docs/runbooks/mainnet-reconciliation-owner.md#verify-the-first-mainnet-order-locally)
 
 Ordinary charts, backtests and local paper/AI tools use public Mainnet prices. The Testnet
 instruments/watchlist panel and research team use public Testnet data. That panel uses Mainnet
@@ -70,7 +70,7 @@ does not start the independent Python market or account services.
 
 Standalone credential and terminal OAuth commands now encrypt sensitive writes.
 Old files remain readable. Explicit `protect` migrates them without re-entry.
-See [key storage, headless setup and rollback](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/credential-storage.md).
+See [key storage, headless setup and rollback](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/credential-storage.md).
 
 Account and order/fill history tables keep symbols, sides and amounts
 intact on narrow screens. Swipe within a table, or focus it with Tab and use the
@@ -140,7 +140,7 @@ and replaces the state file recorded in the manifest. The Host keeps the
 previous dashboard save in `$STATE_FILE.previous`. If a backup is interrupted,
 keep the adjacent `.manifest.json.work` directory with its manifest until
 the next successful backup. Native trading databases have a separate migration and recovery
-procedure. [Backup and upgrade procedure](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md)
+procedure. [Backup and upgrade procedure](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md)
 
 ## Separate Demo files from older Profiles
 

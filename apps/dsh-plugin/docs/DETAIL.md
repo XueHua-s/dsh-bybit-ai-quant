@@ -118,7 +118,7 @@ Native services and advanced nonsecret settings use a separate configuration-onl
 3. Install and enable the product first. Install the configuration archive through the official **Plugin Manager** after the product. Choose **Enable now** when offered.
 4. For upgrade or rollback, retain the config archive and remove its layer before replacing the product. Reinstall and enable that layer after the chosen product. Check the effective settings and service observations.
 
-Do not edit managed Profile files. [Configuration Bundle steps](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/desktop-public-market.md#apply-a-configuration-only-bundle) · [Install and replace](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md#install-or-replace)
+Do not edit managed Profile files. [Configuration Bundle steps](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/desktop-public-market.md#apply-a-configuration-only-bundle) · [Install and replace](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md#install-or-replace)
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -155,7 +155,7 @@ Authorize an AI sub-account from the repository root with `pnpm --filter @bybit-
 for Testnet, or add `--env=live` for Mainnet. Keep `start` running through the Bybit browser
 authorization, then use the same environment flag with `exchange`, `accounts`, and `select`.
 The separate `create` action creates a new AI sub-account only when explicitly requested.
-The standalone selected pair is encrypted in the environment-specific credentials file above. See [key protection and rollback](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/credential-storage.md). In DSH use the managed OAuth connection without copying its keys into configuration. Separately, Mainnet
+The standalone selected pair is encrypted in the environment-specific credentials file above. See [key protection and rollback](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/credential-storage.md). In DSH use the managed OAuth connection without copying its keys into configuration. Separately, Mainnet
 tokens and keys never overwrite Testnet files. Mainnet OAuth grant, code exchange, and a
 read-only account-list request succeeded against Bybit on 2026-11-19. The list was empty, so
 no Mainnet AI sub-account was selected. That dated observation is not a current account discovery or execution result. OAuth by itself does not grant execution. Native owner setup and independent operator approval remain required.
@@ -165,7 +165,7 @@ keys after an update. The plugin ignores those legacy flags. They cannot enable 
 
 ## Safety
 
-- Default local state lives under `$DSH_HOME/bybit-quant/` (`~/.dsh/bybit-quant/` if DSH_HOME is unset), not the workspace. Demo uses `demo/`, Mainnet `live/`, and Testnet normally the root or its isolated `testnet/` target. Explicit paths take precedence. [Credential isolation and rollback](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/credential-storage.md) explains read-only legacy sources. Unmarked history is not a Demo venue ledger.
+- Default local state lives under `$DSH_HOME/bybit-quant/` (`~/.dsh/bybit-quant/` if DSH_HOME is unset), not the workspace. Demo uses `demo/`, Mainnet `live/`, and Testnet normally the root or its isolated `testnet/` target. Explicit paths take precedence. [Credential isolation and rollback](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/credential-storage.md) explains read-only legacy sources. Unmarked history is not a Demo venue ledger.
 - Market and account observations are read-only. Protective actions prepare a scoped DSH conversation draft and still require its one-time approval and an independently configured control principal. Optional native-paper controls are separate from exchange execution. An observation socket cannot authorize a stop, resume or order.
 - In Demo, Testnet and live Profiles, **Account and trading** reads the Profile's reconciled owner and shows USD equity, USDT balances and P&L, signed positions and working orders, and recent managed-order fills.
 - The plugin validates preview quantities against the instrument step, minimum quantity,

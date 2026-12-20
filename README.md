@@ -10,7 +10,7 @@
 
 <p><a href="./README.zh-CN.md">简体中文</a> · <a href="./README.md">English</a></p>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/XueHua-s/dsh_bybit_plugin/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/XueHua-s/dsh_bybit_plugin/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/XueHua-s/dsh-bybit-ai-quant/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/XueHua-s/dsh-bybit-ai-quant/actions/workflows/ci.yml)
 [![DSH Bundle](https://img.shields.io/badge/DSH%20Bundle-1.8.6-F7A600?style=flat-square)](#install-the-bundle)
 [![Python Engine](https://img.shields.io/badge/Python%20Engine-0.5.5-3776AB?style=flat-square&logo=python&logoColor=white)](#offline-native-execution-and-verification-limits)
 [![NautilusTrader](https://img.shields.io/badge/NautilusTrader-1.231.0-1FD69A?style=flat-square)](docs/architecture.md)
@@ -58,7 +58,7 @@ The bilingual (English and Chinese) DSH sidebar dashboard provides interactive c
 
 ## Install the Bundle
 
-A successful [CI run](https://github.com/XueHua-s/dsh_bybit_plugin/actions/workflows/ci.yml) publishes a `bybit-quant-ci-<checkout SHA>-<attempt>` archive under **Artifacts** after workspace verification, macOS Keychain, PostgreSQL, unpacking, and Gitleaks scans pass (GitHub retains artifacts for 14 days and requires sign-in).
+A successful [CI run](https://github.com/XueHua-s/dsh-bybit-ai-quant/actions/workflows/ci.yml) publishes a `bybit-quant-ci-<checkout SHA>-<attempt>` archive under **Artifacts** after workspace verification, macOS Keychain, PostgreSQL, unpacking, and Gitleaks scans pass (GitHub retains artifacts for 14 days and requires sign-in).
 
 Extract the ZIP into a new directory. It contains `bybit-quant-dsh-plugin-1.8.6.tgz`, six `bybit_quant_*.whl` workspace wheels, both CycloneDX SBOMs, hash-pinned `native-runtime-requirements.txt`, `manifest.json`, and `SHA256SUMS`. Verify every file before installing:
 
@@ -188,7 +188,7 @@ Environment variables remain supported (`BYBIT_API_KEY` / `BYBIT_API_SECRET` for
 
 ### Platform and dependency notes
 
-- **macOS Apple Silicon wheels**: Upstream `nautilus-trader 1.231.0` CPython 3.12 wheels target **macOS 26+**. A macOS 15 runner falls back to source compilation and fails on a missing upstream Cargo workspace member ([PyPI metadata](https://pypi.org/pypi/nautilus-trader/1.231.0/json) · [macOS 15 run](https://github.com/XueHua-s/dsh_bybit_plugin/actions/runs/47008041899/job/143918325378)).
+- **macOS Apple Silicon wheels**: Upstream `nautilus-trader 1.231.0` CPython 3.12 wheels target **macOS 26+**. A macOS 15 runner falls back to source compilation and fails on a missing upstream Cargo workspace member ([PyPI metadata](https://pypi.org/pypi/nautilus-trader/1.231.0/json) · [macOS 15 run](https://github.com/XueHua-s/dsh-bybit-ai-quant/actions/runs/47008041899/job/143918325378)).
 - **Locked `fsspec` security override**: Upstream NautilusTrader `1.231.0` pins `fsspec 2026.2.0` ([PYSEC-2026-4217](https://osv.dev/vulnerability/PYSEC-2026-4217)). The locked `uv` workspace and `native-runtime-requirements.txt` resolve patched `fsspec 2026.6.0`; plain `pip` rejects the conflict.
 - **Replaying frozen studies**: Reproducing the published v4 selector study requires matching OS/arch, Python version, and pinned dependencies (including `six==1.17.0` included in base requirements). Optional PostgreSQL, VectorBT, and Qlib extras require the source checkout and locked `uv` workspace.
 
@@ -235,8 +235,18 @@ pnpm run sbom               # Regenerate TypeScript CycloneDX SBOM
 
 Use `pnpm dev` to watch and rebuild Host/Client entries, and `pnpm exec nx run @bybit-quant/dsh-plugin:test:network` for the public read-only Testnet smoke. To enable opt-in repository Git hooks (`.githooks`), run `git config --local core.hooksPath .githooks`. CI never connects to Mainnet or submits real orders ([CI workflow](.github/workflows/ci.yml) · [release guide](docs/releasing.md)).
 
+## FAQ
+
+- **What is Bybit AI Quant (`dsh-bybit-ai-quant`)?** It is an open-source **DeepSeek Harness (DSH)** Bundle (`@bybit-quant/dsh-plugin`) paired with an independent Python engine (`bybit-quant-engine`) built on **NautilusTrader 1.231.0**. It combines dynamic Bybit V5 market discovery, multi-role AI research with GitHub source verification, deterministic replay/backtesting, and risk-gated execution across Paper, Demo, Testnet, and Mainnet owners.
+- **Does installing the plugin or connecting Bybit OAuth enable live trading?** No. Fresh installations default to `env: testnet` with `aiBackgroundLoopEnabled: false`. The DSH Host `bybit_trade` tool is strictly preview-only (`dryRun: false` returns `execution_authority_unavailable`). Mainnet execution requires a separately launched native Python owner, restricted OAuth/API permissions without wallet transfer access, expiring operator grants, and local operator takeover for the first real order.
+- **Which Bybit markets are supported?** Spot and USDT linear perpetual contracts are discovered dynamically from Bybit V5 instrument info (no hardcoded single symbol). USDC linear, inverse, and options remain future scope ([feature matrix](docs/supported-matrix.md)).
+- **How does it differ from a simple RSI/MACD trading bot?** Control plane (DSH Host, React panel, AI research) and trading data plane (Python engine, SQLAlchemy/Alembic ledger, `quant-risk` Decimal veto engine, NautilusTrader execution) are strictly decoupled. External news, GitHub code, and LLM prose are isolated as untrusted inputs and cannot bypass deterministic risk checks.
+- **How do I install it in DeepSeek Harness?** Download the verified `bybit-quant-ci-*` artifact bundle (or build from source) and install it through DSH's official Plugin Manager (`install_bundle`). Never edit managed Harness Profile `package.json` or `cordis.patch.yml` files by hand. See [Install the Bundle](#install-the-bundle) and [upgrade runbook](docs/runbooks/dsh-bundle-upgrade.md).
+- **Is it free and open source?** Yes. The repository root license is **MIT**; `python/packages/quant-execution` is `MIT AND LGPL-3.0-only` because `paper_sandbox.py` adapts pinned NautilusTrader `1.231.0` source (see [License scope](#license-scope)).
+
 ## Project and community
 
+- [GitHub Discussions](https://github.com/XueHua-s/dsh-bybit-ai-quant/discussions) — Q&A, installation help, and strategy research discussions.
 - [Roadmap (EN/ZH)](docs/roadmap.md) and [Changelog](CHANGELOG.md) — shipped milestones, version history, open acceptance gates, and community priorities.
 - [Contributing](CONTRIBUTING.md) and [Release guide](docs/releasing.md) — development setup, panel testing, review requirements, and artifact verification.
 - [Maintenance and triage policy](docs/maintenance.md) — issue routing, safety-first triage order, dependency hygiene ([Dependabot config](.github/dependabot.yml)), and release hygiene.

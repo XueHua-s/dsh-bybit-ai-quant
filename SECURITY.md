@@ -10,7 +10,7 @@ Security reports are assessed against the current repository source and the late
 
 Keep vulnerabilities and sensitive material out of public issues, pull requests, discussions, and build logs.
 
-Preferred: submit a private report through [GitHub Security Advisories](https://github.com/XueHua-s/dsh_bybit_plugin/security/advisories/new) when private vulnerability reporting is enabled for this repository. If the form is unavailable, email `xuehualjx@gmail.com` with a concise subject such as `[SECURITY] bybit-quant`, without posting the finding publicly.
+Preferred: submit a private report through [GitHub Security Advisories](https://github.com/XueHua-s/dsh-bybit-ai-quant/security/advisories/new) when private vulnerability reporting is enabled for this repository. If the form is unavailable, email `xuehualjx@gmail.com` with a concise subject such as `[SECURITY] bybit-quant`, without posting the finding publicly.
 
 Include, when safe to share:
 

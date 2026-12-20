@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please check the [feature matrix](https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/docs/supported-matrix.md), [roadmap](https://github.com/XueHua-s/dsh_bybit_plugin/blob/main/docs/roadmap.md), and existing issues first. Note that Mainnet execution stays disabled by default and never bypasses explicit risk and operator authorization gates.
+        Please check the [feature matrix](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/main/docs/supported-matrix.md), [roadmap](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/main/docs/roadmap.md), and existing issues first. Note that Mainnet execution stays disabled by default and never bypasses explicit risk and operator authorization gates.
 
   - type: dropdown
     id: category

@@ -10,7 +10,7 @@
 
 <p><a href="./README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a></p>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/XueHua-s/dsh_bybit_plugin/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/XueHua-s/dsh_bybit_plugin/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/XueHua-s/dsh-bybit-ai-quant/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/XueHua-s/dsh-bybit-ai-quant/actions/workflows/ci.yml)
 [![DSH Bundle](https://img.shields.io/badge/DSH%20Bundle-1.8.6-F7A600?style=flat-square)](#安装-bundle)
 [![Python 引擎](https://img.shields.io/badge/Python%20Engine-0.5.5-3776AB?style=flat-square&logo=python&logoColor=white)](#安装已构建的原生引擎)
 [![NautilusTrader](https://img.shields.io/badge/NautilusTrader-1.231.0-1FD69A?style=flat-square)](docs/architecture.md)
@@ -58,7 +58,7 @@
 
 ## 安装 Bundle
 
-通过检查的 [CI 运行](https://github.com/XueHua-s/dsh_bybit_plugin/actions/workflows/ci.yml)会在 **Artifacts** 提供 `bybit-quant-ci-<实际检出 SHA>-<重试序号>` 下载（需必需验证、macOS 钥匙串、PostgreSQL、解包与 Gitleaks 扫描全部通过；GitHub 保留 14 天且需登录）。
+通过检查的 [CI 运行](https://github.com/XueHua-s/dsh-bybit-ai-quant/actions/workflows/ci.yml)会在 **Artifacts** 提供 `bybit-quant-ci-<实际检出 SHA>-<重试序号>` 下载（需必需验证、macOS 钥匙串、PostgreSQL、解包与 Gitleaks 扫描全部通过；GitHub 保留 14 天且需登录）。
 
 将下载的 ZIP 解压到新目录，内含 `bybit-quant-dsh-plugin-1.8.6.tgz`、六个 `bybit_quant_*.whl` 工作区包、两份 CycloneDX SBOM、带哈希固定的 `native-runtime-requirements.txt`、`manifest.json` 和 `SHA256SUMS`。安装前先逐件校验：
 
@@ -188,7 +188,7 @@ pnpm --filter @bybit-quant/dsh-plugin oauth -- select <sub_member_id>
 
 ### 平台与依赖说明
 
-- **Apple Silicon macOS 预编译包**：上游 `nautilus-trader 1.231.0` 的 CPython 3.12 Apple Silicon wheel 面向 **macOS 26 及以上**；macOS 15 会回退为源码编译并因上游缺少 Cargo 工作区成员而失败（[PyPI 元数据](https://pypi.org/pypi/nautilus-trader/1.231.0/json) · [macOS 15 实测](https://github.com/XueHua-s/dsh_bybit_plugin/actions/runs/47008041899/job/143918325378)）。
+- **Apple Silicon macOS 预编译包**：上游 `nautilus-trader 1.231.0` 的 CPython 3.12 Apple Silicon wheel 面向 **macOS 26 及以上**；macOS 15 会回退为源码编译并因上游缺少 Cargo 工作区成员而失败（[PyPI 元数据](https://pypi.org/pypi/nautilus-trader/1.231.0/json) · [macOS 15 实测](https://github.com/XueHua-s/dsh-bybit-ai-quant/actions/runs/47008041899/job/143918325378)）。
 - **锁定 `fsspec` 安全覆盖**：上游 NautilusTrader `1.231.0` 固定了含公开漏洞的 `fsspec 2026.2.0`（[PYSEC-2026-4217](https://osv.dev/vulnerability/PYSEC-2026-4217)）。锁定后的 `uv` 工作区与 `native-runtime-requirements.txt` 已解析修复版 `fsspec 2026.6.0`；普通 `pip` 会拒绝该版本约束。
 - **复算冻结研究**：复现已发布的 v4 选策研究需匹配相同的操作系统、架构、Python 版本及依赖（基础清单包含 `six==1.17.0`）。可选 PostgreSQL、VectorBT 与 Qlib 扩展需在源码目录通过锁定 `uv` 工作区安装。
 
@@ -235,8 +235,18 @@ pnpm run sbom               # 重新生成 TypeScript CycloneDX SBOM
 
 使用 `pnpm dev` 监听并实时构建 Host 与 Client；使用 `pnpm exec nx run @bybit-quant/dsh-plugin:test:network` 运行公开只读 Testnet 冒烟测试。如需启用仓库内置 Git 钩子（`.githooks`），请执行 `git config --local core.hooksPath .githooks`。CI 禁止连接主网或发送真实订单（[CI 工作流](.github/workflows/ci.yml) · [发布验证指南](docs/releasing.md)）。
 
+## 常见问题（FAQ）
+
+- **Bybit AI Quant（`dsh-bybit-ai-quant`）是什么？** 它是面向 **DeepSeek Harness（DSH）** 的开源插件包（`@bybit-quant/dsh-plugin`）与独立 Python 引擎（`bybit-quant-engine`，基于 **NautilusTrader 1.231.0**），集成 Bybit V5 标的动态发现、带 GitHub 源码取证的多角色 AI 研究、确定性回测，以及按环境隔离的内部模拟盘、Demo、Testnet 与 Mainnet 风控执行进程。
+- **安装插件或连接 Bybit OAuth 会自动开启实盘交易吗？** 不会。新安装默认处于 `env: testnet` 且 `aiBackgroundLoopEnabled: false`。DSH Host 的 `bybit_trade` 工具在所有环境中均仅作本地预演（`dryRun: false` 返回 `execution_authority_unavailable`）。主网执行必须独立启动原生 Python 所有者进程、使用不含钱包划转权限的受限凭证与限时操作员授权，并由操作员在本机接管首笔真实订单。
+- **支持哪些 Bybit 市场？** 通过 Bybit V5 Instrument Info 动态发现现货（Spot）与 USDT 线性永续合约，不硬编码单一币种；USDC 永续、反向合约与期权属于后续扩展范围（详见[功能支持矩阵](docs/supported-matrix.md)）。
+- **与普通指标交易机器人有何区别？** 系统将控制平面（DSH Host、React 面板、AI 研究）与交易数据平面（Python 引擎、SQLAlchemy/Alembic 账本、`quant-risk` 的 `Decimal` 确定性风控否决引擎、NautilusTrader 执行层）彻底解耦；外部新闻、GitHub 代码与模型输出统一隔离为不可信数据，无法绕过风控校验。
+- **如何在 DeepSeek Harness 中安装？** 下载已校验的 `bybit-quant-ci-*` 产物包（或从源码构建），通过 DSH 官方 Plugin Manager（`install_bundle`）安装，不要手动编辑 Harness Profile 中受管理的 `package.json` 或 `cordis.patch.yml`。详见[安装 Bundle](#安装-bundle) 与[升级回滚手册](docs/runbooks/dsh-bundle-upgrade.md)。
+- **项目开源协议是什么？** 仓库根目录采用 **MIT** 协议；`python/packages/quant-execution` 为 `MIT AND LGPL-3.0-only`（因 `paper_sandbox.py` 改编自固定版本 NautilusTrader `1.231.0` 源码），详见[许可证范围](#许可证范围)。
+
 ## 项目与社区
 
+- [GitHub Discussions](https://github.com/XueHua-s/dsh-bybit-ai-quant/discussions) — 安装答疑、使用交流与策略研究讨论。
 - [发展路线（EN/ZH）](docs/roadmap.md) 与 [更新日志](CHANGELOG.md) — 已交付里程碑、版本记录、开放验收项与社区共建方向。
 - [贡献指南](CONTRIBUTING.md) 与 [发布验证指南](docs/releasing.md) — 开发环境配置、面板测试、提交审核与产物校验流程。
 - [维护与问题分流政策](docs/maintenance.md) — 问题路由、安全优先分级标准、依赖更新配置（[Dependabot](.github/dependabot.yml)）与发布卫生。

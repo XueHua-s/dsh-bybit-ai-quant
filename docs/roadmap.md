@@ -38,7 +38,7 @@ Build a verifiable, safety-first Bybit quantitative research and trading plugin 
 
 ## 4. Open acceptance gates and community growth · 开放验收项与社区共建
 
-**In progress** · [Current acceptance audit](../sdd/reviews/FINAL_ACCEPTANCE_AUDIT.md) · [Contributing](../CONTRIBUTING.md) · [Request a feature](https://github.com/XueHua-s/dsh_bybit_plugin/issues/new?template=feature_request.yml)
+**In progress** · [Current acceptance audit](../sdd/reviews/FINAL_ACCEPTANCE_AUDIT.md) · [Contributing](../CONTRIBUTING.md) · [Request a feature](https://github.com/XueHua-s/dsh-bybit-ai-quant/issues/new?template=feature_request.yml)
 
 - **Venue-authenticated execution acceptance**: isolated Nautilus sandboxes verify fills, cancellations, reductions, closes, and lease-loss recovery, while live venue fill acceptance on Testnet (blocked by Bybit preview code `10024`), Demo, and Mainnet (first real order requires local operator takeover and trade-only OAuth scope) remains explicitly open.
 - **Strategy quality bar**: the frozen four-week BTCUSDT/ETHUSDT dynamic selector returned −0.895% net vs. 0% cash and +1.722% passive long; improving out-of-sample risk-adjusted expectancy before live admission remains an active research priority.

@@ -7,8 +7,8 @@ The current guides are maintained with the installed Bundle. Start with **Bybit 
 - [English installation guide](../apps/dsh-plugin/README.md)
 - [中文安装指南](../apps/dsh-plugin/README.zh-CN.md)
 - [English detail](../apps/dsh-plugin/docs/DETAIL.md)
-- [配置 Bundle / Configuration Bundle](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/desktop-public-market.md#apply-a-configuration-only-bundle)
-- [安装与回退 / Install and roll back](https://github.com/XueHua-s/dsh_bybit_plugin/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md#install-or-replace)
+- [配置 Bundle / Configuration Bundle](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/desktop-public-market.md#apply-a-configuration-only-bundle)
+- [安装与回退 / Install and roll back](https://github.com/XueHua-s/dsh-bybit-ai-quant/blob/b562a192ccd658378cb46d0db3318fdd7a4bf360/docs/runbooks/dsh-bundle-upgrade.md#install-or-replace)
 
 `bybit_trade` previews only. Native Testnet and Mainnet owners require their own setup and authorization. OAuth does not grant execution. The guides above describe these separate paths.
 

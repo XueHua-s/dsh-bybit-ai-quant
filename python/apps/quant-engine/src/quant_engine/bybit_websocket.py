@@ -98,7 +98,7 @@ async def connect_bybit_websocket(
             response.status_code,
             retry_after=hints[0] if len(hints) == 1 else None,
             observed_at=time(),
-            body=response.body,
+            body=bytes(response.body),
         )
         if delay is not None:
             raise BybitWebSocketRateLimited(_defer(origin, delay)) from None

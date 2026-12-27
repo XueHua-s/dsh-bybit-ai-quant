@@ -465,7 +465,7 @@ requires-dist = [
     { name = "bybit-quant-strategies", editable = "packages/quant-strategies" },
     { name = "pyqlib", marker = "(python_full_version == '3.12.*' and platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'qlib') or (python_full_version == '3.12.*' and sys_platform == 'darwin' and extra == 'qlib')", specifier = "==0.9.7" },
     { name = "six", specifier = "==1.17.0" },
-    { name = "vectorbt", marker = "extra == 'vectorbt'", specifier = "==1.2.2" },
+    { name = "vectorbt", marker = "extra == 'vectorbt'", specifier = "==1.2.3" },
 ]
 provides-extras = ["postgres", "vectorbt", "qlib"]
 
@@ -4624,7 +4624,7 @@ wheels = [
 
 [[package]]
 name = "vectorbt"
-version = "1.2.2"
+version = "1.2.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anywidget" },
@@ -4646,9 +4646,9 @@ dependencies = [
     { name = "scipy" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ee/f8/5cc3efabfe98ced8110a79ea6c10bf9c983b26b8a28423d49ce0d64eed18/vectorbt-1.2.2.tar.gz", hash = "sha256:8f266750b99b95e48035ec43cedefc8c066a44d4e5f32f757a7b963e0563f0a8", size = 604091, upload-time = "2026-11-28T13:02:20.114Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/64/90/ebb112d39866d454bf94da8d01b80136c0f0d2755f5a43418319444e1f1d/vectorbt-1.2.3.tar.gz", hash = "sha256:3d497bacef3639e1b876bd40b4fbd61c1844e98704fac735f1ca97d32da061e1", size = 618340, upload-time = "2026-12-24T10:59:43.502Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/24/af/6e827acda7fd9b6c1efdf99bb33807030eb62d46ea98c48d36b83f80bf0a/vectorbt-1.2.2-py3-none-any.whl", hash = "sha256:baa55ade15769e3cac783f9a53924394c34efd2023b6ee9201efd4b0c8f3f794", size = 468331, upload-time = "2026-11-28T13:02:18.71Z" },
+    { url = "https://files.pythonhosted.org/packages/76/c2/3bdfa7bf54c02c24c036db009984ded05cd271f640b0ecb21a087ec172c6/vectorbt-1.2.3-py3-none-any.whl", hash = "sha256:3b8edecf950fa54d493d6b0e2b4de3a93a7553ec4ff7e11cdd72d63e95a138b1", size = 471900, upload-time = "2026-12-24T10:59:42.036Z" },
 ]
 
 [[package]]
